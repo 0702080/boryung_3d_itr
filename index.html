@@ -35,7 +35,8 @@ button:focus-visible{outline:2px solid #6cb4ff}
 <div id="st"></div>
 <div id="msg"></div>
 <div id="btns"></div>
-<label style="display:flex;gap:8px;align-items:center;font-size:13px;margin-top:8px"><input type="checkbox" id="fast" style="width:18px;height:18px"> 빠르게 보기 (5분을 10초로)</label>
+<label style="display:flex;gap:8px;align-items:center;font-size:13px;margin-top:8px"><input type="checkbox" id="fast" style="width:18px;height:18px"> 빠르게 보기 (설정 시간을 10초로)</label>
+<label style="display:flex;gap:8px;align-items:center;font-size:13px;margin-top:6px">문2 잠금 시간 <select id="setm" style="font-size:13px;padding:2px 4px"></select> 분 (보드 폰 설정과 같음, 1~60분)</label>
 <details id="cfg"><summary>벽체 크기 조절</summary><div id="sl"></div><button id="rs" style="margin-top:8px">처음 값으로</button></details>
 </div>
 </div>
@@ -293,18 +294,19 @@ document.getElementById('rs').addEventListener('click',()=>{P={...DEF};SL.forEac
 btns.addEventListener('click',e=>{const b=e.target.closest('button');if(b)toggle(+b.dataset.i)});
 function renderUI(){btns.innerHTML=doors.map((d,i)=>`<button id="b${i}" data-i="${i}">${d.name}</button>`).join('');draw()}
 
-const lockUntil=[0,0,0,0];let fast=false;const DUR=()=>fast?10:300;
-const left=r=>Math.max(0,(lockUntil[r]-performance.now())/1000);
+const lockUntil=[0,0,0,0];let fast=false,setM=5;const DUR=()=>fast?10:setM*60;
+const d1Open=r=>doors.some(d=>d.room===r&&!d.isD2&&d.open);
+// 보드와 같은 규칙: 문1이 열려 있는 동안 문2 잠김(시간 정지), 문1이 닫히면 설정 시간 카운트다운 후 해제
+const left=r=>d1Open(r)?DUR():Math.max(0,(lockUntil[r]-performance.now())/1000);
 const mmss=x=>{x=Math.ceil(x);return `${(x/60)|0}:${String(x%60).padStart(2,'0')}`};
 function toggle(i){const d=doors[i];
   if(!d.open&&d.isD2&&d.room!==undefined&&left(d.room)>0){const x=Math.ceil(left(d.room));
-    msg.textContent=`${d.name} 잠김, ${(x/60)|0}분 ${x%60}초 남음`;d.shake=performance.now();blk[d.room]=performance.now();return}
-  if(d.open&&!d.isD2&&d.room!==undefined)lockUntil[d.room]=performance.now()+DUR()*1000; // 문1을 닫는 순간 문2 잠금 시작
-  if(!d.open&&d.room!==undefined){const o=doors.find(x=>x!==d&&x.room===d.room&&x.open);
-    if(o){msg.textContent=`${o.name}이(가) 열려 있어 ${d.name}은(는) 잠겨 있어요.`;blk[d.room]=performance.now();return}}
+    msg.textContent=d1Open(d.room)?`${d.name} 잠김, 문1이 열려 있어요. 문1을 닫으면 ${setM}분 뒤 풀려요`:`${d.name} 잠김, ${(x/60)|0}분 ${x%60}초 남음`;d.shake=performance.now();blk[d.room]=performance.now();return}
+  if(d.open&&!d.isD2&&d.room!==undefined)lockUntil[d.room]=performance.now()+DUR()*1000; // 문1을 닫는 순간부터 카운트다운
+  // 문1은 잠금장치가 없어 항상 열 수 있음 (보드와 동일)
   d.open=!d.open;msg.textContent='';draw()}
 function draw(){
-  st.innerHTML='<div>룸1: 인터락 없음</div>'+[1,2,3].map(r=>{const ds=doors.filter(d=>d.room===r);return `<div>룸${r+1}: ${ds.map(d=>d.name.split(' ')[1]+' '+(d.open?'열림':d.isD2&&left(r)>0?'잠김 '+mmss(left(r)):'닫힘')).join(' · ')}</div>`}).join('');
+  st.innerHTML='<div>룸1: 인터락 없음</div>'+[1,2,3].map(r=>{const ds=doors.filter(d=>d.room===r);return `<div>룸${r+1}: ${ds.map(d=>d.name.split(' ')[1]+' '+(d.open?'열림':d.isD2&&left(r)>0?(d1Open(r)?'잠김 (문1 열림)':'잠김 '+mmss(left(r))):'닫힘')).join(' · ')}</div>`}).join('');
   doors.forEach((d,i)=>document.getElementById('b'+i).classList.toggle('open',d.open));
 }
 const ui=document.getElementById('ui'),tg=document.getElementById('tg');
@@ -329,6 +331,8 @@ function setPlan(on){plan=on;pm.textContent=on?'3D 보기':'평면도';
   hint.textContent=on?'파란 벽을 끌어 크기 조절 · 빈 곳 끌기: 이동 · 두 손가락/휠: 확대':'드래그: 회전 · 휠/두 손가락: 확대 · 문을 누르면 열림';
   ctl.enabled=!on;ctl2.enabled=on;if(on)fitOrtho()}
 pm.addEventListener('click',()=>setPlan(!plan));
+{const sm=document.getElementById('setm');for(let m=1;m<=60;m++){const o=document.createElement('option');o.value=m;o.textContent=m;if(m===5)o.selected=true;sm.appendChild(o)}
+ sm.addEventListener('change',e=>{setM=+e.target.value;for(let r=1;r<4;r++)if(left(r)>0&&!d1Open(r))lockUntil[r]=performance.now()+Math.min(left(r),DUR())*1000})}
 document.getElementById('fast').addEventListener('change',e=>{fast=e.target.checked;for(let r=1;r<4;r++)if(left(r)>0)lockUntil[r]=performance.now()+Math.min(left(r),DUR())*1000});
 const lb=document.getElementById('lb');lb.addEventListener('click',()=>{showLbl=!showLbl;lb.textContent=showLbl?'라벨 숨기기':'라벨 보기';world.traverse(o=>{if(o.userData.lbl)o.visible=showLbl})});
 build();setPlan(false);
