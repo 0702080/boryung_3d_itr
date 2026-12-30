@@ -289,6 +289,47 @@ function build(){
     });
     label('경광등',1.2,2.95,z-.85,.7,'rgba(150,60,20,.9)');
   });
+  // 샤워기 + 세면대: 룸2~4, 룸1 쪽 칸막이벽 안쪽 면 (문 회전 반경 밖)
+  {const crM=new THREE.MeshStandardMaterial({color:0xe3e7ec,metalness:.9,roughness:.18}),
+     porM=new THREE.MeshStandardMaterial({color:0xfbfcfd,roughness:.25}),
+     bowlM=new THREE.MeshStandardMaterial({color:0xe6eaee,roughness:.3}),
+     mirM=new THREE.MeshStandardMaterial({color:0xbcd3e6,metalness:.6,roughness:.08}),
+     hoseM=new THREE.MeshStandardMaterial({color:0xcfd4da,metalness:.7,roughness:.35});
+   const cyl=(r1,r2,h,m,x,y,z,rx=0,rz=0,seg=20)=>{const k=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,h,seg),m);k.position.set(x,y,z);k.rotation.set(rx,0,rz);world.add(k);return k};
+   [1,2,3].forEach(r=>{const zw=RZ[r]+1.2-T/2; // 칸막이벽 안쪽 면, 방 안쪽은 -z
+     // ── 샤워기 (해바라기 + 핸드샤워 + 수전)
+     const sx=.45,pz=zw-.05;
+     box(.2,.07,.05,crM,sx,1.05,zw-.025); // 수전 몸통 받침
+     cyl(.035,.035,.24,crM,sx,1.05,zw-.075,0,Math.PI/2); // 가로 수전
+     cyl(.03,.03,.05,crM,sx-.13,1.05,zw-.075,0,Math.PI/2);cyl(.03,.03,.05,crM,sx+.13,1.05,zw-.075,0,Math.PI/2); // 양쪽 핸들
+     cyl(.012,.012,.07,crM,sx,1.0,zw-.09); // 아래 토수구
+     cyl(.012,.012,1.05,crM,sx,1.6,pz); // 세로 봉
+     box(.04,.03,.04,crM,sx,1.62,pz-.005); // 슬라이드 홀더
+     cyl(.01,.01,.36,crM,sx,2.12,pz-.18,Math.PI/2); // 해바라기 암
+     cyl(.012,.012,.06,crM,sx,2.12,pz,0); // 꺾임
+     cyl(.004,.004,.04,crM,sx,2.1,pz-.36); // 목
+     box(.24,.014,.24,crM,sx,2.075,pz-.36); // 사각 해바라기 헤드
+     box(.22,.004,.22,new THREE.MeshStandardMaterial({color:0x8a9097,roughness:.5}),sx,2.067,pz-.36); // 살수판
+     const hs=new THREE.Group();hs.position.set(sx,1.62,pz-.03);hs.rotation.x=-.35;world.add(hs); // 핸드샤워
+     {const h=new THREE.Mesh(new THREE.CylinderGeometry(.013,.016,.2,14),crM);h.position.y=-.06;hs.add(h);
+      const hd=new THREE.Mesh(new THREE.CylinderGeometry(.04,.035,.03,20),crM);hd.position.set(0,.06,-.015);hd.rotation.x=Math.PI/2;hs.add(hd)}
+     const cv=new THREE.CatmullRomCurve3([V(sx,.98,zw-.09),V(sx-.05,.7,zw-.18),V(sx-.1,.75,zw-.2),V(sx-.02,1.3,zw-.12),V(sx,1.49,pz-.06)]);
+     world.add(new THREE.Mesh(new THREE.TubeGeometry(cv,40,.007,8,false),hoseM)); // 호스
+     box(.12,.004,.12,crM,sx,.003,zw-.35); // 바닥 배수구
+     // ── 세면대 (벽걸이 + 수전 + 배수 트랩 + 거울)
+     const bx=-.45,bz=zw-.23;
+     box(.52,.16,.44,porM,bx,.8,bz); // 세면대 몸체
+     const bw=new THREE.Mesh(new THREE.CylinderGeometry(.19,.15,.004,32),bowlM);bw.scale.set(1,1,.8);bw.position.set(bx,.882,bz-.02);world.add(bw); // 볼
+     cyl(.018,.018,.012,crM,bx,.885,bz-.02); // 배수구 마개
+     cyl(.018,.02,.16,crM,bx,.96,zw-.08); // 수전 기둥
+     cyl(.012,.012,.12,crM,bx,1.03,zw-.13,Math.PI/2); // 토수구
+     cyl(.006,.006,.08,crM,bx,1.06,zw-.07,Math.PI/2.6); // 레버
+     cyl(.02,.02,.2,crM,bx,.62,bz); // 배수관
+     cyl(.02,.02,.2,crM,bx,.52,zw-.12,Math.PI/2); // 트랩 → 벽
+     box(.46,.6,.012,mirM,bx,1.5,zw-.008); // 거울
+     box(.48,.62,.006,crM,bx,1.5,zw-.003); // 거울 테두리
+   });
+   label('샤워기',.45,2.45,RZ[1]+1.2-T/2-.3,.6,'rgba(40,110,150,.9)');label('세면대',-.45,1.95,RZ[1]+1.2-T/2-.3,.6,'rgba(40,110,150,.9)');}
   // 바깥 모서리 마감: 두 벽이 ㄱ자로 만나는 끝점에 벽 두께만큼 기둥을 채워 모서리를 각지게
   {const e=1e-3,pts=[];SEG.forEach(([ax,f,a0,a1])=>[a0,a1].forEach(a=>pts.push(ax==='z'?[f,a]:[a,f])));
    const done=new Set();pts.forEach(([x,z])=>{const k=x.toFixed(3)+','+z.toFixed(3);if(done.has(k))return;done.add(k);
