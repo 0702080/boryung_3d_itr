@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>보령 2채널 인터락 3D</title>
+<meta name="claude:search" content="클린룸 2채널 도어 인터락 배치를 입체로 보여 주는 3D 모형입니다. 가운데 룸 4개가 양쪽 큰 실 사이에 있고, 각 룸의 D1·D2 나무문이 있고, 룸2~4에는 도어센서, 도어클로저, 배선이 보입니다. 양쪽 실의 길이와 폭을 슬라이더로 늘리고 줄일 수 있습니다. 문을 누르면 열리고, 한 문이 열린 동안 반대 문은 잠기는 인터락 동작을 시험할 수 있습니다.">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}body{margin:0;background:#141a22;color:#e8edf3;font:15px/1.5 "Noto Sans KR",sans-serif}
+#app{position:relative;width:100%;height:100vh;min-height:620px;overflow:hidden}
+canvas{display:block}
+#ui{position:absolute;left:12px;top:12px;max-width:min(360px,calc(100vw - 24px));background:rgba(20,26,34,.88);border:1px solid #2c3746;border-radius:12px;padding:12px 14px}
+h1{font-size:18px;margin:0 0 6px;line-height:1.2}
+#st div{font-size:14px}
+#msg{min-height:20px;color:#ffb648;font-size:13px;margin-top:4px}
+#btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+button{font:inherit;font-size:13px;background:#24303f;color:#e8edf3;border:1px solid #3a4a5e;border-radius:8px;padding:6px 10px;min-height:36px;cursor:pointer}
+button.open{background:#7a2a22;border-color:#c0473a}
+button:focus-visible{outline:2px solid #6cb4ff}
+#hint{position:absolute;right:12px;bottom:12px;font-size:12px;color:#9aa8b8;background:rgba(20,26,34,.8);padding:4px 8px;border-radius:6px}
+#ld{position:absolute;inset:0;display:grid;place-items:center;color:#9aa8b8}
+#top{display:flex;align-items:center;gap:10px;justify-content:space-between}#top h1{margin:0}#ui.min #body{display:none}#ui.min{padding:6px 10px}@media(max-width:700px){#ui{max-width:calc(100vw - 24px);font-size:13px}h1{font-size:15px}#hint{display:none}}
+#cfg{margin-top:10px;border-top:1px solid #2c3746;padding-top:8px}#cfg summary{cursor:pointer;font-size:14px;font-weight:700;min-height:28px}#cfg label{display:grid;grid-template-columns:7.5em 1fr 3.2em;gap:6px;align-items:center;font-size:13px;margin-top:6px}#cfg input{width:100%;accent-color:#6cb4ff;height:28px}#ui{max-height:calc(100% - 24px);overflow:auto}
+</style>
+</head>
+<body>
+<div id="app">
+<div id="ld">3D 모형을 불러오는 중…</div>
+<div id="ui">
+<div id="top"><h1>보령 2채널 인터락 배치</h1><span><button id="lb">라벨 보기</button> <button id="pm">평면도</button> <button id="tg" aria-expanded="true">접기</button></span></div>
+<div id="body">
+<div id="st"></div>
+<div id="msg"></div>
+<div id="btns"></div>
+<label style="display:flex;gap:8px;align-items:center;font-size:13px;margin-top:8px"><input type="checkbox" id="fast" style="width:18px;height:18px"> 빠르게 보기 (5분을 10초로)</label>
+<details id="cfg"><summary>벽체 크기 조절</summary><div id="sl"></div><button id="rs" style="margin-top:8px">처음 값으로</button></details>
+</div>
+</div>
+<div id="hint">파란 벽 드래그: 크기 조절 · 빈 곳 드래그: 회전 · 휠/두 손가락: 확대 · 문을 누르면 열림</div>
+</div>
+<script>addEventListener("error",e=>{const l=document.getElementById("ld");if(l)l.textContent="불러오지 못했어요: "+e.message})</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+const H=2.7,T=0.1,DW=0.9,DH=2.1;
+const scene=new THREE.Scene();scene.background=new THREE.Color('#141a22');
+const app=document.getElementById('app');const W=()=>app.clientWidth||innerWidth||800,Hh=()=>app.clientHeight||innerHeight||620;
+const cam=new THREE.PerspectiveCamera(45,W()/Hh(),.1,300);
+cam.position.set(-10,12,15);
+const ren=new THREE.WebGLRenderer({antialias:true});
+ren.setPixelRatio(Math.min(devicePixelRatio,2));ren.setSize(W(),Hh());
+app.prepend(ren.domElement);document.getElementById('ld').remove();
+const ctl=THREE.OrbitControls?new THREE.OrbitControls(cam,ren.domElement):{update(){},target:new THREE.Vector3()};ctl.target.set(0,1,0);ctl.enableDamping=true;cam.lookAt(0,1,0);ctl.update();
+scene.add(new THREE.HemisphereLight(0xffffff,0x667788,.85));
+const sun=new THREE.DirectionalLight(0xffffff,.7);sun.position.set(-5,10,7);scene.add(sun);
+let world=new THREE.Group();scene.add(world);
+
+const wallM=new THREE.MeshStandardMaterial({color:0xcfd8e3,transparent:true,opacity:.2,depthWrite:false,side:THREE.DoubleSide});
+const edgeM=new THREE.LineBasicMaterial({color:0xb4bfcb,transparent:true,opacity:.35});
+const floorM=new THREE.MeshStandardMaterial({color:0xf3f5f7});
+const box=(w,h,d,m,x,y,z,p=world)=>{const g=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);g.position.set(x,y,z);p.add(g);return g};
+let dragTag=null,drags=[];
+const dragM=new THREE.MeshStandardMaterial({color:0xcfd8e3,transparent:true,opacity:.2,depthWrite:false,side:THREE.DoubleSide});
+function wseg(a0,a1,y0,y1,fix,axis,th=T){
+  const L=a1-a0,c=(a0+a1)/2,h=y1-y0;if(L<=0.001||h<=0)return;
+  const mm=dragTag?dragM:wallM,m=axis==='z'?box(th,h,L,mm,fix,y0+h/2,c):box(L,h,th,mm,c,y0+h/2,fix);
+  if(dragTag){m.userData.drag=dragTag;drags.push(m)}
+}
+function slab(axis,fix,a0,a1,notches=[],holes=[],th=T,tag=null){ // 벽 한 장(문 자리·구멍 포함)을 하나의 덩어리로
+  const L=a1-a0;if(L<=.001)return;const sh=new THREE.Shape();sh.moveTo(0,0);
+  [...notches].sort((p,q)=>p-q).forEach(c=>{const u0=c-DW/2-.06-a0,u1=c+DW/2+.06-a0;sh.lineTo(u0,0);sh.lineTo(u0,DH+.07);sh.lineTo(u1,DH+.07);sh.lineTo(u1,0)});
+  sh.lineTo(L,0);sh.lineTo(L,H);sh.lineTo(0,H);sh.lineTo(0,0);
+  holes.forEach(([u0,u1,v0,v1])=>{const p=new THREE.Path();p.moveTo(u0-a0,v0);p.lineTo(u0-a0,v1);p.lineTo(u1-a0,v1);p.lineTo(u1-a0,v0);p.lineTo(u0-a0,v0);sh.holes.push(p)});
+  const m=new THREE.Mesh(new THREE.ExtrudeGeometry(sh,{depth:th,bevelEnabled:false}),tag?dragM:wallM);
+  if(axis==='z'){m.rotation.y=-Math.PI/2;m.position.set(fix+th/2,0,a0)}else m.position.set(a0,0,fix-th/2);
+  world.add(m);if(tag){m.userData.drag=tag;drags.push(m)}return m}
+function wall(axis,fix,a0,a1,holes=[],tag=null){slab(axis,fix,a0,a1,holes,[],T,tag);outline(axis,fix,a0,a1)}
+function outline(axis,fix,a0,a1,th=T){const L=a1-a0,c=(a0+a1)/2,g=axis==='z'?new THREE.BoxGeometry(th,H,L):new THREE.BoxGeometry(L,H,th);
+  const e=new THREE.LineSegments(new THREE.EdgesGeometry(g),edgeM);axis==='z'?e.position.set(fix,H/2,c):e.position.set(c,H/2,fix);world.add(e)}
+function woodTex(){const c=document.createElement('canvas');c.width=256;c.height=600;const g=c.getContext('2d');
+  g.fillStyle='#c8b294';g.fillRect(0,0,256,600);
+  for(let i=0;i<90;i++){g.strokeStyle=`rgba(${120+Math.random()*40|0},${95+Math.random()*30|0},70,${.08+Math.random()*.12})`;g.lineWidth=1+Math.random()*3;const x=Math.random()*256;g.beginPath();g.moveTo(x,0);g.bezierCurveTo(x+4,200,x-4,400,x+2,600);g.stroke()}
+  g.strokeStyle='rgba(80,60,40,.55)';g.lineWidth=2;
+  [[0,195,256,195],[0,405,256,405],[70,195,70,405]].forEach(([a,b,cx,d])=>{g.beginPath();g.moveTo(a,b);g.lineTo(cx,d);g.stroke()});
+  g.fillStyle='rgba(230,230,230,.7)';g.fillRect(40,193,30,3);g.fillRect(40,403,30,3);
+  return new THREE.CanvasTexture(c)}
+const faceM=new THREE.MeshStandardMaterial({map:woodTex(),roughness:.75});
+const edgeWood=new THREE.MeshStandardMaterial({color:0xbca586,roughness:.8});
+const frameM=new THREE.MeshStandardMaterial({color:0xc4ad8e,roughness:.8});
+const metal=new THREE.MeshStandardMaterial({color:0xc9ced4,metalness:.8,roughness:.3});
+const dark=new THREE.MeshStandardMaterial({color:0x6b5a48,metalness:.4,roughness:.5});
+const closerM=new THREE.MeshStandardMaterial({color:0xbfc4c9,metalness:.7,roughness:.35}),capM=new THREE.MeshStandardMaterial({color:0x5c6166,metalness:.5,roughness:.4});
+const white=new THREE.MeshStandardMaterial({color:0xf4f6f8,roughness:.5});
+const fireM=new THREE.MeshStandardMaterial({color:0x9ea3a6,metalness:.55,roughness:.45});
+const boltM=new THREE.MeshStandardMaterial({color:0x1f6fff,emissive:0x0a2a80,emissiveIntensity:.4,roughness:.4});
+const ductM=new THREE.MeshStandardMaterial({color:0xffd21f,emissive:0x8a6a00,emissiveIntensity:.35,roughness:.5});
+const wireM=new THREE.MeshStandardMaterial({color:0xff7a2f,roughness:.6});
+const V=(x,y,z)=>new THREE.Vector3(x,y,z);
+function seg(a,b,r=.012){const d=new THREE.Vector3().subVectors(b,a),L=d.length();if(L<1e-4)return;
+  const c=new THREE.Mesh(new THREE.CylinderGeometry(r,r,L,6),wireM);c.position.copy(a).addScaledVector(d,.5);
+  c.quaternion.setFromUnitVectors(V(0,1,0),d.normalize());world.add(c)}
+const path=pts=>{for(let i=1;i<pts.length;i++)seg(pts[i-1],pts[i])};
+const texCache={};let showLbl=false;
+function label(text,x,y,z,s=1,bg='rgba(40,52,68,.9)'){
+  const k=text+bg;if(!texCache[k]){const c=document.createElement('canvas'),g=c.getContext('2d');
+  g.font='bold 44px "Noto Sans KR",sans-serif';const w=g.measureText(text).width+40;c.width=w;c.height=72;
+  g.fillStyle=bg;g.fillRect(0,0,w,72);g.font='bold 44px "Noto Sans KR",sans-serif';g.fillStyle='#fff';g.textBaseline='middle';g.fillText(text,20,38);
+  texCache[k]={t:new THREE.CanvasTexture(c),w}}
+  const {t,w}=texCache[k];const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthTest:false}));
+  sp.scale.set(w/72*.32*s,.32*s,1);sp.position.set(x,y,z);sp.renderOrder=9;sp.userData.lbl=1;sp.visible=showLbl;world.add(sp)}
+
+let doors=[],pick=[];
+const swM=new THREE.MeshBasicMaterial({color:0x8a9097,transparent:true,opacity:.25,depthWrite:false,side:THREE.DoubleSide});
+function makeDoor(name,axis,fix,c,out,opt={}){
+  const fd=T+.05,fm=opt.fire?fireM:frameM;
+  if(axis==='z'){box(fd,DH+.07,.06,fm,fix,(DH+.07)/2,c-DW/2-.03);box(fd,DH+.07,.06,fm,fix,(DH+.07)/2,c+DW/2+.03);box(fd,.07,DW+.12,fm,fix,DH+.035,c)}
+  else{box(.06,DH+.07,fd,fm,c-DW/2-.03,(DH+.07)/2,fix);box(.06,DH+.07,fd,fm,c+DW/2+.03,(DH+.07)/2,fix);box(DW+.12,.07,fd,fm,c,DH+.035,fix)}
+  const g=new THREE.Group();world.add(g);let base;
+  if(axis==='z'){g.position.set(fix,0,c+DW/2);base=Math.PI/2}else{g.position.set(c-DW/2,0,fix);base=0}
+  const openRot=base+(out<0?1:-1)*Math.PI*.5;
+  const t=opt.fire?.06:.045,pm=opt.fire?fireM:null,panel=new THREE.Mesh(new THREE.BoxGeometry(DW,DH,t),pm?pm:[edgeWood,edgeWood,edgeWood,edgeWood,faceM,faceM]);
+  const lz=axis==='z'?out:-out,gi=new THREE.Group();gi.position.z=lz*((T+.05)/2-t/2);g.add(gi);
+  panel.position.set(DW/2,DH/2,0);gi.add(panel);
+  [-1,1].forEach(s=>{const r=new THREE.Mesh(new THREE.CylinderGeometry(.03,.03,.012,16),metal);r.rotation.x=Math.PI/2;r.position.set(DW-.1,1.0,s*(t/2+.006));gi.add(r);
+    const l=new THREE.Mesh(new THREE.BoxGeometry(.13,.02,.02),metal);l.position.set(DW-.16,1.0,s*(t/2+.03));gi.add(l)});
+  [.25,1.75,1.95].forEach(y=>{const h=new THREE.Mesh(new THREE.CylinderGeometry(.012,.012,.1,8),dark);h.position.set(0,y,0);gi.add(h)});
+  if(opt.sensor){const mag=new THREE.Mesh(new THREE.BoxGeometry(.07,.022,.014),white);mag.position.set(DW-.08,DH-.018,lz*(t/2+.007));gi.add(mag)}
+  if(opt.closer){
+    const zf=lz*(t/2),y0=DH-.055,Z=v=>zf+lz*v;
+    const rod=(p,q,r,m=closerM,sides=10)=>{const d=new THREE.Vector3().subVectors(q,p),L=d.length(),c=new THREE.Mesh(new THREE.CylinderGeometry(r,r,L,sides),m);
+      c.position.copy(p).addScaledVector(d,.5);c.quaternion.setFromUnitVectors(V(0,1,0),d.normalize());gi.add(c);return c};
+    const flat=(p,q,w,h)=>{const d=new THREE.Vector3().subVectors(q,p),L=d.length(),m=new THREE.Mesh(new THREE.BoxGeometry(w,L,h),closerM);
+      m.position.copy(p).addScaledVector(d,.5);m.quaternion.setFromUnitVectors(V(0,1,0),d.normalize());gi.add(m)};
+    // 본체: 육각 몸통 + 양끝 판
+    rod(V(.1,y0,Z(.03)),V(.32,y0,Z(.03)),.025,closerM,6).rotation.x+=0;
+    [.095,.325].forEach(x=>{const p=new THREE.Mesh(new THREE.BoxGeometry(.01,.056,.045),closerM);p.position.set(x,y0,Z(.023));gi.add(p)});
+    const cone=new THREE.Mesh(new THREE.CylinderGeometry(.012,.007,.02,12),capM);cone.position.set(.26,y0-.035,Z(.03));gi.add(cone);
+    // 메인 암(넓은 판): 축에서 위로, 바깥으로
+    const sp=V(.26,y0+.03,Z(.03)),el=V(.16,DH+.015,Z(.13));
+    rod(V(.26,y0+.015,Z(.03)),sp,.01,capM,12);flat(sp,el,.02,.006);
+    rod(V(el.x,el.y-.015,el.z),V(el.x,el.y+.015,el.z),.013,capM,14);
+    // 보조 암(둥근 봉 + 조정 너트)과 문틀 브래킷
+    const sh=V(.42,DH+.02,Z(.03)),mid=el.clone().lerp(sh,.5);
+    rod(el,sh,.006);rod(mid.clone().lerp(el,.08),mid.clone().lerp(sh,.08),.01,capM,6);
+    const shoe=new THREE.Mesh(new THREE.BoxGeometry(.08,.025,.015),closerM);shoe.position.set(sh.x+.015,sh.y,Z(.012));gi.add(shoe);
+    rod(V(sh.x,sh.y-.014,sh.z),V(sh.x,sh.y+.014,sh.z),.009,capM,12)}
+  if(opt.bolt){ // 노출형 데드볼트(드롭볼트): 본체는 문틀 상부, 스트라이크는 문짝 상단
+    const sk=new THREE.Mesh(new THREE.BoxGeometry(.09,.03,.02),boltM);sk.position.set(DW-.25,DH-.015,lz*(t/2+.01));gi.add(sk);
+    const ox=axis==='z'?fix+out*((T+.05)/2+.019):c-DW/2+.25,oz=axis==='z'?c-DW/2+.25:fix-out*((T+.05)/2+.019);
+    const bd=box(axis==='z'?.038:.2,.045,axis==='z'?.2:.038,boltM,ox,DH+.045,oz);
+    opt._pin=box(.016,.05,.016,boltM,ox-(axis==='z'?out*.012:0),DH+.017,oz+(axis==='z'?.05:0)); // 볼트 핀(잠기면 아래로)
+}
+  panel.userData.door=doors.length;pick.push(panel);
+  const d={name,g,base,openRot,ang:base,open:false,room:opt.room,pin:opt._pin,isD2:/D2$/.test(name),z:c};g.rotation.y=base;doors.push(d);
+  if(opt.swing){const dl=openRot-base,sg=new THREE.Group(),sw=new THREE.Group();sg.position.copy(g.position);sg.position.y=.013;sg.rotation.y=base;world.add(sg);sw.position.set((T/2+.025)*Math.cos(dl),0,-(T/2+.025)*Math.sin(dl));sg.add(sw);
+    const ar=new THREE.Mesh(new THREE.RingGeometry(DW-.012,DW+.012,40,1,Math.min(0,dl),Math.abs(dl)),swM);ar.rotation.x=-Math.PI/2;ar.renderOrder=2;sw.add(ar);
+    const ln=new THREE.Mesh(new THREE.PlaneGeometry(DW,.035),swM);ln.rotation.x=-Math.PI/2;ln.position.set(DW/2*Math.cos(dl),0,-DW/2*Math.sin(dl));ln.rotation.z=dl;ln.renderOrder=2;sw.add(ln)}
+}
+
+// 룸1 (z=-3.6) ~ 룸4 (z=3.6). 룸1은 인터락 없음
+const PX=0,RZ=[3.6,1.2,-1.2,-3.6],ZE=4.8,IL=[false,true,true,true];
+const DEF={l4:3,l1:0,r4:0,r1:0,lw:4,rw:4};
+let P={...DEF};
+try{Object.assign(P,JSON.parse(localStorage.getItem('br2ch_v2')||'{}'))}catch(e){}
+const SL=[['l4','좌측 실 룸4 쪽',0,12],['l1','좌측 실 룸1 쪽',0,12],['r4','우측 실 룸4 쪽',0,12],['r1','우측 실 룸1 쪽',0,12],['lw','좌측 실 폭',1.5,12],['rw','우측 실 폭',1.5,12]];
+
+const ssM=new THREE.MeshStandardMaterial({color:0xd5dade,metalness:.7,roughness:.35});
+const glassM=new THREE.MeshStandardMaterial({color:0x9fc7e6,transparent:true,opacity:.45,roughness:.1});
+function passBox(x,y,z,ry=0){
+  const g=new THREE.Group();g.position.set(x,y,z);g.rotation.y=ry;world.add(g);
+  const add=(w,h,d,m,px,py,pz)=>{const k=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);k.position.set(px,py,pz);g.add(k)};
+  add(.66,.66,.5,ssM,0,0,0);
+  [-1,1].forEach(s=>{add(.7,.7,.03,ssM,0,0,s*.265);add(.36,.36,.012,glassM,0,.04,s*.285);add(.03,.14,.03,metal,.25,-.05,s*.3)});
+  add(.1,.04,.02,new THREE.MeshStandardMaterial({color:0x2a7d4a,emissive:0x20ff70,emissiveIntensity:.8}),-.2,.27,.285);
+  label('패스박스',x,y-.5,z,.8,'rgba(70,110,140,.9)');
+}
+function build(){
+  const keep=doors.map(d=>d.open);
+  scene.remove(world);world.traverse(o=>{if(o.geometry)o.geometry.dispose()});
+  world=new THREE.Group();scene.add(world);doors=[];pick=[];drags=[];
+  const xl=-1.2-P.lw,xr=1.2+P.rw;
+  const lz0=-ZE-P.l1,lz1=ZE+P.l4,rz0=-ZE-P.r1,rz1=ZE+P.r4;
+  const z0=Math.min(lz0,rz0),z1=Math.max(lz1,rz1);
+  const fl=new THREE.Mesh(new THREE.PlaneGeometry(xr-xl+4,z1-z0+4),floorM);fl.rotation.x=-Math.PI/2;fl.position.set((xl+xr)/2,0,(z0+z1)/2);world.add(fl);
+  // 가운데 룸 줄
+  wall('x',-ZE,-1.2,1.2);
+  // 룸4 끝벽 + 패스박스 구멍
+  wall('x',ZE,-1.2,1.2);
+  // 룸4 앞 복도를 가로지르는 칸막이벽 + 패스박스
+  if(P.l4>0.8){const px=PX,pz=ZE+P.l4/2;
+    const PT=T,zs=ZE+T/2;slab('z',px,zs,lz1-T/2,[],[[pz-.33,pz+.33,.87,1.78]],PT);outline('z',px,zs,lz1-T/2,PT);
+    passBox(px,1.2,pz,Math.PI/2);
+    // 패스박스 위 인터락 컨트롤 박스 3개 (룸2·3·4)
+    const ledM=new THREE.MeshStandardMaterial({color:0x2a7d4a,emissive:0x20ff70,emissiveIntensity:.9});
+    const ctlM=new THREE.MeshStandardMaterial({color:0xff7a1a,roughness:.45});
+    [-.21,0,.21].forEach((o,k)=>{box(.24,.16,.19,ctlM,px,1.53+.08,pz+o);
+      box(.004,.05,.12,new THREE.MeshStandardMaterial({color:0x3b7ddd,emissive:0x1a3f80}),px+.122,1.63,pz+o);
+      box(.004,.015,.015,ledM,px+.122,1.57,pz+o+.04)});
+    label('인터락 컨트롤러 ×3',px,1.95,pz,.7,'rgba(30,90,180,.9)');
+    // 끝벽 기둥 + 2구 매립 콘센트, 콘센트에서 컨트롤러까지 전원 쫄대
+    const ew=lz1-T/2,cx=PX+T/2+(xr-PX-T/2)*.45;
+    const col=box(.32,H,.26,wallM,cx,H/2,ew-.13);const ce=new THREE.LineSegments(new THREE.EdgesGeometry(col.geometry),edgeM);ce.position.copy(col.position);world.add(ce);
+    const ox=cx+.16+.18,oy=1.2;
+    box(.08,.13,.008,white,ox,oy,ew-.004);
+    [.03,-.03].forEach(d=>{const so=new THREE.Mesh(new THREE.CylinderGeometry(.018,.018,.004,16),capM);so.rotation.x=Math.PI/2;so.position.set(ox,oy+d,ew-.009);world.add(so)});
+    label('2구 콘센트',ox,oy+.22,ew-.1,.6,'rgba(120,90,20,.9)');
+    const dy=H-.04,fz=ew-.011,fx=px+T/2+.011;
+    box(.03,dy-(oy+.07),.018,ductM,ox,(dy+oy+.07)/2,fz);
+    box(ox-fx,.04,.022,ductM,(ox+fx)/2,dy,fz);
+    box(.022,.04,fz-(pz+.36),ductM,fx,dy,(fz+pz+.36)/2);
+    box(.022,dy-1.62,.04,ductM,fx,(dy+1.62)/2,pz+.36)}[-2.4,0,2.4].forEach(z=>wall('x',z,-1.2,1.2));
+  // 좌측 실
+  // 룸4 앞쪽으로는 90도 꺾여 패스박스 쪽(룸 줄 앞)까지 이어짐
+  const lend=P.l4>0.05?1.2+P.rw:-1.2;
+  wall('z',-1.2,lz0,ZE,RZ);wall('z',xl,lz0,lz1,[Math.max(lz0+.8,lz1-1)],'lw');wall('x',lz0,xl,-1.2,[],'l1');wall('x',lz1,xl,lend,[],'l4');
+
+  // 우측 실
+  wall('z',1.2,rz0,rz1,RZ);wall('z',xr,rz0,P.l4>0.05?Math.max(rz1,lz1):rz1,[],'rw');wall('x',rz0,1.2,xr,[xr-1.8],'r1');if(!(P.l4>0.05&&P.r4<P.l4))wall('x',rz1,1.2,xr,[],'r4'); // 복도가 있으면 우측 실 끝벽 없이 이어짐
+  RZ.forEach((z,i)=>{
+    const n=i+1,il=IL[i];
+    makeDoor(`룸${n} D1`,'z',-1.2,z,-1,{closer:true,sensor:il,room:il?i:undefined,swing:true});
+    makeDoor(`룸${n} D2`,'z',1.2,z,1,{bolt:il,sensor:false,room:il?i:undefined,swing:true});
+    if(il)[[-1.2,1],[1.2,-1]].forEach(([wx,inn])=>{
+      const sx=wx-inn*((T+.05)/2+.009),zl=z-DW/2+.08,zj=z-DW/2-.09;
+      if(wx<0)box(.016,.024,.07,white,sx,DH+.03,zl); // D2는 데드볼트에 센서 내장 // 자석센서 본체: 문 위 문틀(바깥 면), 문짝 자석과 마주봄
+      const wxx=wx-inn*((T+.05)/2+.012);const zs0=wx<0?zl-.035:z-DW/2+.15;box(.016,.016,zs0-zj+.008,ductM,wxx,DH+.03,(zs0+zj)/2);const vx=wx-inn*(T/2+.008);box(Math.abs(wxx-vx)+.016,.016,.016,ductM,(wxx+vx)/2,DH+.03,zj);box(.016,H-.06-(DH+.022),.016,ductM,vx,(H-.06+DH+.022)/2,zj); // 센서 → 쫄대(문틀 위) → 벽 타고 수직 쫄대 // 센서 → 쫄대 → 벽 타고 수직으로 천장까지
+    });
+    label(`룸${n}`,0,1.4,z,1.1,il?'rgba(30,90,180,.9)':'rgba(90,100,115,.9)');
+    label('D1',-1.45,2.35,z+.55,.8);label('D2',1.45,2.35,z+.55,.8);
+  });
+  makeDoor('좌측 실 출입문','z',xl,Math.max(lz0+.8,lz1-1),-1,{});
+  makeDoor('우측 실 방화문','x',rz0,xr-1.8,-1,{fire:true});label('방화문',xr-1.8,2.5,rz0+.3,.8,'rgba(160,40,40,.9)');
+  label('좌측 실',(xl-1.2)/2,.9,(lz0+lz1)/2,1.2,'rgba(60,70,85,.9)');label('우측 실',(xr+1.2)/2,.9,(rz0+rz1)/2,1.2,'rgba(60,70,85,.9)');
+  // 노출 쫄대(전선 몰딩): D1 벽 상단 → 룸1 끝벽 → 칸막이벽 → 패스박스
+  {const y=H-.04,dx=-1.2-T/2-.011,dz=ZE+T/2+.011,px=PX;
+   box(.022,.04,ZE*2+.05+.022,ductM,dx,y,.011);
+   box(px-T/2-(dx-.011),.04,.022,ductM,(px-T/2+dx-.011)/2,y,dz);
+   box(.022,.04,ZE*2+.05+.022,ductM,1.2+T/2+.011,y,.011); // D2 벽 상단(우측 실 쪽)
+   if(P.l4>0.8){const pz=ZE+P.l4/2,ex=px-T/2-.011,rx=px+T/2+.011,ez=ZE+T/2+.011,dx2=1.2+T/2+.011;
+   box(Math.abs(rx-dx2)+.022,.04,.022,ductM,(rx+dx2)/2,y,ez);box(.022,.04,ez-ZE+.011,ductM,dx2,y,(ez+ZE)/2);box(.022,.04,pz-.36-ez,ductM,rx,y,(pz-.36+ez)/2);box(.022,y-1.62,.04,ductM,rx,(y+1.62)/2,pz-.36); // D2 쫄대 → 패스박스 벽 우측면 → 컨트롤러
+  box(.022,.04,pz-.36+.011-(ZE+T/2),ductM,ex,y,(ZE+T/2+pz-.36+.011)/2);box(.022,y-1.56,.04,ductM,ex,(y+1.56)/2,pz-.36)}}
+  // 바닥 출입 동선 화살표: 룸2~4 입실(짙은 회색), 룸1 퇴실(밝은 회색)
+  {const arIn=new THREE.MeshBasicMaterial({color:0x5a6067,transparent:true,opacity:.75,depthWrite:false}),arOut=new THREE.MeshBasicMaterial({color:0x2e9e4f,transparent:true,opacity:.85,depthWrite:false});
+   const sh=new THREE.Shape();sh.moveTo(-.6,-.07);sh.lineTo(.25,-.07);sh.lineTo(.25,-.2);sh.lineTo(.6,0);sh.lineTo(.25,.2);sh.lineTo(.25,.07);sh.lineTo(-.6,.07);sh.closePath();
+   const g=new THREE.ShapeGeometry(sh);
+   const ft=(t,col)=>{const c=document.createElement('canvas');c.width=256;c.height=96;const x=c.getContext('2d');x.fillStyle=col;x.font='bold 64px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(t,128,50);
+     const m=new THREE.Mesh(new THREE.PlaneGeometry(.6,.225),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false}));m.rotation.x=-Math.PI/2;m.renderOrder=2;return m};
+   RZ.forEach((z,r)=>{const o=r===0,m=new THREE.Mesh(g,o?arOut:arIn);m.rotation.x=-Math.PI/2;m.rotation.z=o?Math.PI:0;m.position.set(0,.012,z);m.renderOrder=2;world.add(m);
+     const t=ft(o?'퇴실':'입실',o?'#2e9e4f':'#5a6067');t.position.set(0,.013,z+.38);world.add(t)})}
+  // 문2 잠김 표시(자물쇠 + 남은 시간)
+  [1,2,3].forEach(r=>{const c=document.createElement('canvas');c.width=256;c.height=96;const tx=new THREE.CanvasTexture(c);
+    const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tx,depthTest:false}));sp.scale.set(.6,.225,1);sp.position.set(1.2,2.55,RZ[r]);sp.renderOrder=10;sp.visible=false;world.add(sp);
+    lockSp[r]={sp,c,tx,last:''}});
+  // 경광등: 룸2~4, D2 위 안쪽(샤워실) 1개 + 우측 실 쪽 바깥 1개, 병렬 동작
+  [1,2,3].forEach(r=>{const z=RZ[r],M=LM[r];
+    [[-1,-Math.PI/2],[1,Math.PI/2]].forEach(([sd,ry])=>{
+      const tl=new THREE.Group();tl.position.set(1.2+sd*(T/2+.005),2.34,z-.85);tl.rotation.y=ry;world.add(tl);
+      const cyl=(rr,h,m,y)=>{const k=new THREE.Mesh(new THREE.CylinderGeometry(rr,rr,h,24,1,false,-Math.PI/2,Math.PI),m);k.position.y=y;tl.add(k)};
+      cyl(.065,.44,lwM,0);cyl(.068,.06,M.R,.09);cyl(.068,.06,M.A,.01);cyl(.068,.06,M.G,-.07);
+      const cap=new THREE.Mesh(new THREE.SphereGeometry(.065,24,8,0,Math.PI,0,Math.PI/2),lwM);cap.position.y=.22;cap.scale.y=.7;tl.add(cap);
+      const bot=new THREE.Mesh(new THREE.SphereGeometry(.065,24,8,0,Math.PI,Math.PI/2,Math.PI/2),lwM);bot.position.y=-.22;bot.scale.y=.7;tl.add(bot);
+
+      const wx=1.2+sd*(T/2+.012);box(.016,H-.06-2.6,.016,ductM,wx,(H-.06+2.6)/2,z-.85);
+    });
+    label('경광등',1.2,2.95,z-.85,.7,'rgba(150,60,20,.9)');
+  });
+  doors.forEach((d,i)=>{if(keep[i]){d.open=true;d.ang=d.openRot}});
+  renderUI();
+}
+const lockSp=[];let lastDraw=0;
+function drawLock(L,txt){const g=L.c.getContext('2d');g.clearRect(0,0,256,96);g.fillStyle='rgba(200,30,30,.92)';g.fillRect(0,0,256,96);
+  g.fillStyle='#fff';g.fillRect(22,44,40,34);g.strokeStyle='#fff';g.lineWidth=7;g.beginPath();g.arc(42,44,13,Math.PI,0);g.stroke();
+  g.fillStyle='rgba(200,30,30,1)';g.fillRect(39,54,6,14);
+  g.fillStyle='#fff';g.font='bold 52px "Noto Sans KR",sans-serif';g.textBaseline='middle';g.fillText(txt,84,52);L.tx.needsUpdate=true}
+const lc=(c,e)=>new THREE.MeshStandardMaterial({color:c,emissive:e,emissiveIntensity:0,roughness:.3,side:THREE.DoubleSide});
+const lwM=new THREE.MeshStandardMaterial({color:0xf6f7f8,roughness:.45,side:THREE.DoubleSide});
+const LM=[0,1,2,3].map(()=>({R:lc(0xd42a2a,0xff2020),A:lc(0xe39a1a,0xffa000),G:lc(0x22b35a,0x20ff70)})),blk=[0,0,0,0];
+
+// UI
+const st=document.getElementById('st'),msg=document.getElementById('msg'),btns=document.getElementById('btns'),sl=document.getElementById('sl');
+sl.innerHTML=SL.map(([k,n,a,b])=>`<label>${n}<input type="range" id="s_${k}" min="${a}" max="${b}" step="0.1" value="${P[k]}"><span id="v_${k}">${(+P[k]).toFixed(1)}m</span></label>`).join('');
+sl.addEventListener('input',e=>{const k=e.target.id.slice(2);P[k]=+e.target.value;document.getElementById('v_'+k).textContent=P[k].toFixed(1)+'m';
+  try{localStorage.setItem('br2ch_v2',JSON.stringify(P))}catch(_){};build()});
+document.getElementById('rs').addEventListener('click',()=>{P={...DEF};SL.forEach(([k])=>{document.getElementById('s_'+k).value=P[k];document.getElementById('v_'+k).textContent=P[k].toFixed(1)+'m'});try{localStorage.removeItem('br2ch_v2')}catch(_){};build()});
+btns.addEventListener('click',e=>{const b=e.target.closest('button');if(b)toggle(+b.dataset.i)});
+function renderUI(){btns.innerHTML=doors.map((d,i)=>`<button id="b${i}" data-i="${i}">${d.name}</button>`).join('');draw()}
+
+const lockUntil=[0,0,0,0];let fast=false;const DUR=()=>fast?10:300;
+const left=r=>Math.max(0,(lockUntil[r]-performance.now())/1000);
+const mmss=x=>{x=Math.ceil(x);return `${(x/60)|0}:${String(x%60).padStart(2,'0')}`};
+function toggle(i){const d=doors[i];
+  if(!d.open&&d.isD2&&d.room!==undefined&&left(d.room)>0){const x=Math.ceil(left(d.room));
+    msg.textContent=`${d.name} 잠김, ${(x/60)|0}분 ${x%60}초 남음`;d.shake=performance.now();blk[d.room]=performance.now();return}
+  if(d.open&&!d.isD2&&d.room!==undefined)lockUntil[d.room]=performance.now()+DUR()*1000; // 문1을 닫는 순간 문2 잠금 시작
+  if(!d.open&&d.room!==undefined){const o=doors.find(x=>x!==d&&x.room===d.room&&x.open);
+    if(o){msg.textContent=`${o.name}이(가) 열려 있어 ${d.name}은(는) 잠겨 있어요.`;blk[d.room]=performance.now();return}}
+  d.open=!d.open;msg.textContent='';draw()}
+function draw(){
+  st.innerHTML='<div>룸1: 인터락 없음</div>'+[1,2,3].map(r=>{const ds=doors.filter(d=>d.room===r);return `<div>룸${r+1}: ${ds.map(d=>d.name.split(' ')[1]+' '+(d.open?'열림':d.isD2&&left(r)>0?'잠김 '+mmss(left(r)):'닫힘')).join(' · ')}</div>`}).join('');
+  doors.forEach((d,i)=>document.getElementById('b'+i).classList.toggle('open',d.open));
+}
+const ui=document.getElementById('ui'),tg=document.getElementById('tg');
+const setMin=m=>{ui.classList.toggle('min',m);tg.textContent=m?'메뉴 열기':'접기';tg.setAttribute('aria-expanded',!m)};
+setMin(matchMedia('(max-width:700px)').matches);tg.addEventListener('click',()=>setMin(!ui.classList.contains('min')));
+let plan=false;const pm=document.getElementById('pm'),hint=document.getElementById('hint');
+// 평면도: 위에서 본 직교 카메라 (원근 없음)
+const ortho=new THREE.OrthographicCamera(-10,10,10,-10,.1,200);ortho.up.set(0,0,-1);
+const ctl2=THREE.OrbitControls?new THREE.OrbitControls(ortho,ren.domElement):{update(){},target:new THREE.Vector3()};
+ctl2.enableRotate=false;ctl2.screenSpacePanning=true;ctl2.enabled=false;
+const C=()=>plan?ortho:cam;
+function geo(){const xl=-1.2-P.lw,xr=1.2+P.rw,lz0=-ZE-P.l1,lz1=ZE+P.l4,rz0=-ZE-P.r1,rz1=ZE+P.r4,lend=P.l4>0.05?xr:-1.2;
+  const sg=[['lw',xl,lz0,xl,lz1],['l1',xl,lz0,-1.2,lz0],['l4',xl,lz1,lend,lz1],['rw',xr,rz0,xr,rz1],['r1',1.2,rz0,xr,rz0]];
+  if(!(P.l4>0.05&&P.r4<P.l4))sg.push(['r4',1.2,rz1,xr,rz1]);
+  return{xl,xr,z0:Math.min(lz0,rz0),z1:Math.max(lz1,rz1),sg}}
+function fitOrtho(){const g=geo(),a=W()/Hh(),pad=1.5;let hw=(g.xr-g.xl)/2+pad,hh=(g.z1-g.z0)/2+pad;
+  if(hw/hh>a)hh=hw/a;else hw=hh*a;
+  Object.assign(ortho,{left:-hw,right:hw,top:hh,bottom:-hh,zoom:1});ortho.updateProjectionMatrix();
+  const cx=(g.xl+g.xr)/2,cz=(g.z0+g.z1)/2;ortho.position.set(cx,50,cz);ctl2.target.set(cx,0,cz);ortho.lookAt(cx,0,cz);ctl2.update()}
+function setPlan(on){plan=on;pm.textContent=on?'3D 보기':'평면도';
+  dragM.color.set(on?0x2f7bff:0xcfd8e3);dragM.opacity=on?.9:.2;wallM.opacity=on?.55:.2;
+  hint.textContent=on?'파란 벽을 끌어 크기 조절 · 빈 곳 끌기: 이동 · 두 손가락/휠: 확대':'드래그: 회전 · 휠/두 손가락: 확대 · 문을 누르면 열림';
+  ctl.enabled=!on;ctl2.enabled=on;if(on)fitOrtho()}
+pm.addEventListener('click',()=>setPlan(!plan));
+document.getElementById('fast').addEventListener('change',e=>{fast=e.target.checked;for(let r=1;r<4;r++)if(left(r)>0)lockUntil[r]=performance.now()+Math.min(left(r),DUR())*1000});
+const lb=document.getElementById('lb');lb.addEventListener('click',()=>{showLbl=!showLbl;lb.textContent=showLbl?'라벨 숨기기':'라벨 보기';world.traverse(o=>{if(o.userData.lbl)o.visible=showLbl})});
+build();setPlan(false);
+const ray=new THREE.Raycaster(),mp=new THREE.Vector2();let down=null;
+const setMp=e=>{const r=ren.domElement.getBoundingClientRect();mp.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(mp,C())};
+let drag=null,pend=false;const plane=new THREE.Plane(new THREE.Vector3(0,1,0),-1.2),hp=new THREE.Vector3();
+const RNG=Object.fromEntries(SL.map(([k,,a,b])=>[k,[a,b]]));
+function valFor(k,p){return k==='l4'||k==='r4'?p.z-ZE:k==='l1'||k==='r1'?-ZE-p.z:k==='lw'?-1.2-p.x:p.x-1.2}
+function nearWall(p){const tol=28*(ortho.right-ortho.left)/ortho.zoom/W();let best=null,bd=tol;
+  geo().sg.forEach(([k,ax,az,bx,bz])=>{const dx=bx-ax,dz=bz-az,L=dx*dx+dz*dz||1,t=Math.max(0,Math.min(1,((p.x-ax)*dx+(p.z-az)*dz)/L));
+    const d=Math.hypot(p.x-ax-t*dx,p.z-az-t*dz);if(d<bd){bd=d;best=k}});return best}
+// 컨트롤보다 먼저 받기 위해 캡처 단계에서 처리
+app.addEventListener('pointerdown',e=>{if(e.target!==ren.domElement)return;down=[e.clientX,e.clientY];
+  if(!plan)return;setMp(e);if(!ray.ray.intersectPlane(plane,hp))return;const k=nearWall(hp);
+  if(k){drag=k;e.stopPropagation();e.preventDefault();ren.domElement.setPointerCapture(e.pointerId)}},true);
+app.addEventListener('touchstart',e=>{if(drag)e.stopPropagation()},{capture:true,passive:true});
+ren.domElement.addEventListener('pointermove',e=>{setMp(e);
+  if(!drag){if(plan){ray.ray.intersectPlane(plane,hp);ren.domElement.style.cursor=nearWall(hp)?'grab':''}else{const h=ray.intersectObjects(pick)[0];ren.domElement.style.cursor=h?'pointer':''}return}
+  if(!ray.ray.intersectPlane(plane,hp))return;
+  const [a,b]=RNG[drag];P[drag]=Math.round(Math.min(b,Math.max(a,valFor(drag,hp)))*10)/10;
+  document.getElementById('s_'+drag).value=P[drag];document.getElementById('v_'+drag).textContent=P[drag].toFixed(1)+'m';
+  if(!pend){pend=true;requestAnimationFrame(()=>{pend=false;build()})}});
+const endDrag=()=>{if(drag){drag=null;try{localStorage.setItem('br2ch_v2',JSON.stringify(P))}catch(_){};down=null;return true}};
+ren.domElement.addEventListener('pointercancel',endDrag);
+ren.domElement.addEventListener('pointerup',e=>{if(endDrag())return;
+  if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>6)return;
+  setMp(e);const h=ray.intersectObjects(pick)[0];if(h)toggle(h.object.userData.door)});
+const ro=new ResizeObserver(()=>{cam.aspect=W()/Hh();cam.updateProjectionMatrix();ren.setSize(W(),Hh());if(plan)fitOrtho()});ro.observe(app);
+function loop(t){requestAnimationFrame(loop);
+  doors.forEach(d=>{const tgt=d.open?d.openRot:d.base;d.ang+=(tgt-d.ang)*.12;
+    const sk=d.shake&&t-d.shake<450?Math.sin((t-d.shake)/25)*.02:0;d.g.rotation.y=d.ang+sk;
+    if(d.pin){const lk=left(d.room)>0;d.pin.position.y+=((lk?DH-.012:DH+.03)-d.pin.position.y)*.15}});
+  [1,2,3].forEach(r=>{const M=LM[r],op=left(r)>0,bl=t-blk[r]<1500&&((t/150)|0)%2;
+    M.R.emissiveIntensity=op?1.4:0;M.G.emissiveIntensity=op?0:1.2;M.A.emissiveIntensity=0; // 황색은 실제로 쓰지 않음
+    const L=lockSp[r];if(L){const x=left(r);L.sp.visible=x>0;const txt=mmss(x);if(x>0&&txt!==L.last){L.last=txt;drawLock(L,txt)}}});
+  if(t-lastDraw>500){lastDraw=t;draw()}
+  (plan?ctl2:ctl).update();ren.render(scene,C())}
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
