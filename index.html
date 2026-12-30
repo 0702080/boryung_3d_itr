@@ -71,8 +71,9 @@ function wseg(a0,a1,y0,y1,fix,axis,th=T){
   const mm=dragTag?dragM:wallM,m=axis==='z'?box(th,h,L,mm,fix,y0+h/2,c):box(L,h,th,mm,c,y0+h/2,fix);
   if(dragTag){m.userData.drag=dragTag;drags.push(m)}
 }
+let SEG=[];
 function slab(axis,fix,a0,a1,notches=[],holes=[],th=T,tag=null){ // 벽 한 장(문 자리·구멍 포함)을 하나의 덩어리로
-  const L=a1-a0;if(L<=.001)return;const sh=new THREE.Shape();sh.moveTo(0,0);
+  const L=a1-a0;if(L<=.001)return;if(Math.abs(th-T)<1e-6)SEG.push([axis,fix,a0,a1]);const sh=new THREE.Shape();sh.moveTo(0,0);
   [...notches].sort((p,q)=>p-q).forEach(c=>{const u0=c-DW/2-.06-a0,u1=c+DW/2+.06-a0;sh.lineTo(u0,0);sh.lineTo(u0,DH+.07);sh.lineTo(u1,DH+.07);sh.lineTo(u1,0)});
   sh.lineTo(L,0);sh.lineTo(L,H);sh.lineTo(0,H);sh.lineTo(0,0);
   holes.forEach(([u0,u1,v0,v1])=>{const p=new THREE.Path();p.moveTo(u0-a0,v0);p.lineTo(u0-a0,v1);p.lineTo(u1-a0,v1);p.lineTo(u1-a0,v0);p.lineTo(u0-a0,v0);sh.holes.push(p)});
@@ -80,8 +81,23 @@ function slab(axis,fix,a0,a1,notches=[],holes=[],th=T,tag=null){ // 벽 한 장(
   if(axis==='z'){m.rotation.y=-Math.PI/2;m.position.set(fix+th/2,0,a0)}else m.position.set(a0,0,fix-th/2);
   world.add(m);if(tag){m.userData.drag=tag;drags.push(m)}return m}
 function wall(axis,fix,a0,a1,holes=[],tag=null){slab(axis,fix,a0,a1,holes,[],T,tag);outline(axis,fix,a0,a1)}
-function outline(axis,fix,a0,a1,th=T){const L=a1-a0,c=(a0+a1)/2,g=axis==='z'?new THREE.BoxGeometry(th,H,L):new THREE.BoxGeometry(L,H,th);
-  const e=new THREE.LineSegments(new THREE.EdgesGeometry(g),edgeM);axis==='z'?e.position.set(fix,H/2,c):e.position.set(c,H/2,fix);world.add(e)}
+let OUT=[];
+function outline(axis,fix,a0,a1,th=T){OUT.push([axis,fix,a0,a1,th])}
+// 벽 테두리선: 모서리에서 서로 이어지게 (ㄱ자 바깥 모서리는 각지게, 안쪽 모서리는 안쪽에서 끊김)
+function drawOutlines(){const e=1e-3,V=[];
+  const P=(axis,f,a,y)=>axis==='z'?[f,y,a]:[a,y,f];
+  const L=(p,q)=>V.push(...p,...q);
+  OUT.forEach(([ax,f,a0,a1,th])=>{const h=th/2;
+    const per=SEG.filter(([b,g,b0,b1])=>b!==ax&&(Math.abs(g-a0)<e||Math.abs(g-a1)<e||true));
+    const endInfo=a=>{const o=SEG.filter(([b,g,b0,b1])=>b!==ax&&Math.abs(g-a)<e&&f>=b0-e&&f<=b1+e);
+      if(!o.length)return null;return s=>o.some(([b,g,b0,b1])=>{const t=f+s*th;return t>=b0-e&&t<=b1+e})};
+    const ends=[[a0,-1,endInfo(a0)],[a1,1,endInfo(a1)]];
+    [-1,1].forEach(s=>{const off=f+s*h;let u=[];
+      ends.forEach(([a,dir,inf])=>{if(!inf){u.push(a)}else{const inner=inf(s);const aa=inner?a-dir*h:a+dir*h;u.push(aa)}});
+      [0,H].forEach(y=>L(P(ax,off,u[0],y),P(ax,off,u[1],y)));
+      u.forEach(a=>L(P(ax,off,a,0),P(ax,off,a,H)))});
+    ends.forEach(([a,dir,inf])=>{if(!inf)[0,H].forEach(y=>L(P(ax,f-h,a,y),P(ax,f+h,a,y)))})});
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(V,3));world.add(new THREE.LineSegments(g,edgeM))}
 function woodTex(){const c=document.createElement('canvas');c.width=256;c.height=600;const g=c.getContext('2d');
   g.fillStyle='#c8b294';g.fillRect(0,0,256,600);
   for(let i=0;i<90;i++){g.strokeStyle=`rgba(${120+Math.random()*40|0},${95+Math.random()*30|0},70,${.08+Math.random()*.12})`;g.lineWidth=1+Math.random()*3;const x=Math.random()*256;g.beginPath();g.moveTo(x,0);g.bezierCurveTo(x+4,200,x-4,400,x+2,600);g.stroke()}
@@ -182,7 +198,7 @@ function passBox(x,y,z,ry=0){
 function build(){
   const keep=doors.map(d=>d.open);
   scene.remove(world);world.traverse(o=>{if(o.geometry)o.geometry.dispose()});
-  world=new THREE.Group();scene.add(world);doors=[];pick=[];drags=[];
+  world=new THREE.Group();scene.add(world);doors=[];pick=[];drags=[];SEG=[];OUT=[];
   const xl=-1.2-P.lw,xr=1.2+P.rw;
   const lz0=-ZE-P.l1,lz1=ZE+P.l4,rz0=-ZE-P.r1,rz1=ZE+P.r4;
   const z0=Math.min(lz0,rz0),z1=Math.max(lz1,rz1);
@@ -269,6 +285,14 @@ function build(){
     });
     label('경광등',1.2,2.95,z-.85,.7,'rgba(150,60,20,.9)');
   });
+  // 바깥 모서리 마감: 두 벽이 ㄱ자로 만나는 끝점에 벽 두께만큼 기둥을 채워 모서리를 각지게
+  {const e=1e-3,pts=[];SEG.forEach(([ax,f,a0,a1])=>[a0,a1].forEach(a=>pts.push(ax==='z'?[f,a]:[a,f])));
+   const done=new Set();pts.forEach(([x,z])=>{const k=x.toFixed(3)+','+z.toFixed(3);if(done.has(k))return;done.add(k);
+     let endX=0,endZ=0,through=false,sx=0,sz=0;
+     SEG.forEach(([ax,f,a0,a1])=>{const [u,v]=ax==='z'?[x,z]:[z,x];if(Math.abs(u-f)>e)return;
+       if(Math.abs(v-a0)<e||Math.abs(v-a1)<e){const sg=Math.abs(v-a1)<e?1:-1;if(ax==='z'){endZ++;sz=sg}else{endX++;sx=sg}}else if(v>a0&&v<a1)through=true});
+     if(endX>=1&&endZ>=1&&!through){box(T/2,H,T/2,wallM,x+sx*T/4,H/2,z+sz*T/4)}})}
+  drawOutlines();
   doors.forEach((d,i)=>{if(keep[i]){d.open=true;d.ang=d.openRot}});
   renderUI();
 }
