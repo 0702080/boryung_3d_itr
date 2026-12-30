@@ -280,6 +280,8 @@ function build(){
       cyl(.065,.44,lwM,0);cyl(.068,.06,M.R,.09);cyl(.068,.06,M.A,.01);cyl(.068,.06,M.G,-.07);
       const cap=new THREE.Mesh(new THREE.SphereGeometry(.065,24,8,0,Math.PI,0,Math.PI/2),lwM);cap.position.y=.22;cap.scale.y=.7;tl.add(cap);
       const bot=new THREE.Mesh(new THREE.SphereGeometry(.065,24,8,0,Math.PI,Math.PI/2,Math.PI/2),lwM);bot.position.y=-.22;bot.scale.y=.7;tl.add(bot);
+      {const r=.068,c=.065*.7,sh=new THREE.Shape();sh.moveTo(-r,-.22);sh.lineTo(-r,.22);sh.absellipse(0,.22,r,c,Math.PI,0,true);sh.lineTo(r,-.22);sh.absellipse(0,-.22,r,c,0,-Math.PI,true);
+       const bk=new THREE.Mesh(new THREE.ShapeGeometry(sh,24),lwM);bk.position.z=.001;tl.add(bk)} // 벽 쪽 평평한 면 막기
 
       const wx=1.2+sd*(T/2+.012);box(.016,H-.06-2.6,.016,ductM,wx,(H-.06+2.6)/2,z-.85);
     });
