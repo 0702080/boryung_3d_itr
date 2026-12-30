@@ -305,7 +305,7 @@ function draw(){
 }
 const ui=document.getElementById('ui'),tg=document.getElementById('tg');
 const setMin=m=>{ui.classList.toggle('min',m);tg.textContent=m?'메뉴 열기':'접기';tg.setAttribute('aria-expanded',!m)};
-setMin(matchMedia('(max-width:700px)').matches);tg.addEventListener('click',()=>setMin(!ui.classList.contains('min')));
+setMin(true);tg.addEventListener('click',()=>setMin(!ui.classList.contains('min')));
 let plan=false;const pm=document.getElementById('pm'),hint=document.getElementById('hint');
 // 평면도: 위에서 본 직교 카메라 (원근 없음)
 const ortho=new THREE.OrthographicCamera(-10,10,10,-10,.1,200);ortho.up.set(0,0,-1);
