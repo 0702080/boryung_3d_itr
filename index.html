@@ -358,7 +358,7 @@ function loop(t){requestAnimationFrame(loop);
     const sk=d.shake&&t-d.shake<450?Math.sin((t-d.shake)/25)*.02:0;d.g.rotation.y=d.ang+sk;
     if(d.pin){const lk=left(d.room)>0;d.pin.position.y+=((lk?DH-.012:DH+.03)-d.pin.position.y)*.15}});
   [1,2,3].forEach(r=>{const M=LM[r],op=left(r)>0,bl=t-blk[r]<1500&&((t/150)|0)%2;
-    M.R.emissiveIntensity=op?(((t/400)|0)%2?1.8:0):0;M.G.emissiveIntensity=op?0:1.2;M.A.emissiveIntensity=0; // 황색은 실제로 쓰지 않음
+    const rOn=op&&((t/400)|0)%2;M.R.emissiveIntensity=rOn?2:0;M.R.color.setHex(rOn?0xff3030:0x4a1515);M.G.emissiveIntensity=op?0:1.2;M.G.color.setHex(op?0x123d22:0x22b35a);M.A.emissiveIntensity=0;M.A.color.setHex(0x4d3a12); // 황색은 실제로 쓰지 않음
     const L=lockSp[r];if(L){const x=left(r);L.sp.visible=x>0;const txt=mmss(x);if(x>0&&txt!==L.last){L.last=txt;drawLock(L,txt)}}});
   if(t-lastDraw>500){lastDraw=t;draw()}
   (plan?ctl2:ctl).update();ren.render(scene,C())}
