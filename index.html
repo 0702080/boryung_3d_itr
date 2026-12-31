@@ -20,7 +20,7 @@ h1{font-size:18px;margin:0 0 6px;line-height:1.2}
 button{font:inherit;font-size:13px;background:#24303f;color:#e8edf3;border:1px solid #3a4a5e;border-radius:8px;padding:6px 10px;min-height:36px;cursor:pointer}
 button.open{background:#7a2a22;border-color:#c0473a}
 button:focus-visible{outline:2px solid #6cb4ff}
-#hint{position:absolute;right:12px;bottom:12px;font-size:12px;color:#9aa8b8;background:rgba(20,26,34,.8);padding:4px 8px;border-radius:6px}
+#hint{display:none!important;position:absolute;right:12px;bottom:12px;font-size:12px;color:#9aa8b8;background:rgba(20,26,34,.8);padding:4px 8px;border-radius:6px}
 #ld{position:absolute;inset:0;display:grid;place-items:center;color:#9aa8b8}
 #top{display:flex;align-items:center;gap:10px;justify-content:space-between}#top h1{margin:0}#ui.min #body{display:none}#ui.min{padding:6px 10px}@media(max-width:700px){#ui{max-width:calc(100vw - 24px);font-size:13px}h1{font-size:15px}#hint{display:none}}
 #cfg{margin-top:10px;border-top:1px solid #2c3746;padding-top:8px}#cfg summary{cursor:pointer;font-size:14px;font-weight:700;min-height:28px}#cfg label{display:grid;grid-template-columns:7.5em 1fr 3.2em;gap:6px;align-items:center;font-size:13px;margin-top:6px}#cfg input{width:100%;accent-color:#6cb4ff;height:28px}#ui{max-height:calc(100% - 24px);overflow:auto}
@@ -30,7 +30,7 @@ button:focus-visible{outline:2px solid #6cb4ff}
 <div id="app">
 <div id="ld">3D 모형을 불러오는 중…</div>
 <div id="ui">
-<div id="top"><h1>BY_2ch_ITR</h1><span style="display:flex;gap:4px;flex-wrap:nowrap;white-space:nowrap;flex-shrink:0"><button id="lb">라벨 보기</button> <button id="pm">평면도</button> <button id="ss" title="휴대폰 세로 화면 최대 크기(1440×3200) PNG로 저장">이미지 저장</button> <button id="tg" aria-expanded="true">접기</button></span></div>
+<div id="top"><h1>BY_2ch_ITR</h1><span style="display:flex;gap:4px;flex-wrap:nowrap;white-space:nowrap;flex-shrink:0"><button id="lb">라벨 보기</button> <button id="pm">평면도</button> <button id="ss" title="화면 틀을 휴대폰 세로 비율로 바꾼 뒤 1440×3200 PNG로 저장">휴대폰 이미지</button> <button id="ssx" style="display:none">취소</button> <button id="tg" aria-expanded="true">접기</button></span></div>
 <div id="body">
 <div id="live" style="font-size:12px;margin:4px 0;color:#9aa4b2">● 시뮬레이션 (보드 연결 안 됨)</div>
 <div id="st"></div>
@@ -51,7 +51,8 @@ button:focus-visible{outline:2px solid #6cb4ff}
 {
 const H=2.7,T=0.1,DW=0.9,DH=2.1;
 const scene=new THREE.Scene();scene.background=new THREE.Color('#141a22');
-const app=document.getElementById('app');const W=()=>app.clientWidth||innerWidth||800,Hh=()=>app.clientHeight||innerHeight||620;
+const app=document.getElementById('app');let phone=false;const AW=()=>app.clientWidth||innerWidth||800,AH=()=>app.clientHeight||innerHeight||620,PA=1440/3200;
+const W=()=>phone?Math.round(Math.min(AW(),AH()*PA)):AW(),Hh=()=>phone?Math.round(Math.min(AW(),AH()*PA)/PA):AH();
 const cam=new THREE.PerspectiveCamera(45,W()/Hh(),.1,300);
 cam.position.set(-10,12,15);
 const ren=new THREE.WebGLRenderer({antialias:true});
@@ -427,18 +428,19 @@ function setPlan(on){plan=on;pm.textContent=on?'3D 보기':'평면도';
   hint.textContent=on?'파란 벽을 끌어 크기 조절 · 빈 곳 끌기: 이동 · 두 손가락/휠: 확대':'드래그: 회전 · 휠/두 손가락: 확대 · 문을 누르면 열림';
   ctl.enabled=!on;ctl2.enabled=on;if(on)fitOrtho()}
 pm.addEventListener('click',()=>setPlan(!plan));
-// 휴대폰 세로 최대 크기(1440×3200)로 지금 화면을 PNG로 저장
-document.getElementById('ss').addEventListener('click',()=>{
-  const w=1440,h=3200,pr=ren.getPixelRatio(),a0=W()/Hh(),a1=w/h,c=C();
-  const keep={fov:cam.fov,aspect:cam.aspect,l:ortho.left,r:ortho.right,t:ortho.top,b:ortho.bottom};
-  ren.setPixelRatio(1);ren.setSize(w,h,false);
-  if(plan){const g=geo(),pad=1.5;let hw=(g.xr-g.xl)/2+pad,hh=(g.z1-g.z0)/2+pad;if(hw/hh>a1)hh=hw/a1;else hw=hh*a1;
-    Object.assign(ortho,{left:-hw,right:hw,top:hh,bottom:-hh});ortho.updateProjectionMatrix()}
-  else{const hf=2*Math.atan(Math.tan(cam.fov*Math.PI/360)*a0);let vf=2*Math.atan(Math.tan(hf/2)/a1)*180/Math.PI;
-    cam.fov=Math.min(Math.max(vf,cam.fov),100);cam.aspect=a1;cam.updateProjectionMatrix()}
+// 휴대폰 이미지 저장: 1) 화면 틀을 휴대폰 세로 비율로 바꾸고 2) 그 틀 그대로 1440×3200 PNG로 저장
+const ssB=document.getElementById('ss'),ssX=document.getElementById('ssx');
+function setPhone(on){phone=on;const el=ren.domElement;
+  if(on){Object.assign(el.style,{position:'absolute',left:Math.round((AW()-W())/2)+'px',top:Math.round((AH()-Hh())/2)+'px',outline:'2px solid #6cb4ff',zIndex:0})}
+  else{Object.assign(el.style,{position:'',left:'',top:'',outline:'',zIndex:''})}
+  cam.aspect=W()/Hh();cam.updateProjectionMatrix();ren.setSize(W(),Hh());if(plan)fitOrtho();
+  ssB.textContent=on?'이 화면 저장':'휴대폰 이미지';ssX.style.display=on?'':'none';
+  hint.textContent=on?'파란 틀이 휴대폰 화면이에요 · 돌리고 확대해 맞춘 뒤 「이 화면 저장」':(plan?'파란 벽을 끌어 크기 조절 · 빈 곳 끌기: 이동 · 두 손가락/휠: 확대':'드래그: 회전 · 휠/두 손가락: 확대 · 문을 누르면 열림')}
+ssX.addEventListener('click',()=>setPhone(false));
+ssB.addEventListener('click',()=>{
+  if(!phone){setPhone(true);return}
+  const c=C(),pr=ren.getPixelRatio();ren.setPixelRatio(1);ren.setSize(1440,3200,false);
   ren.render(scene,c);const url=ren.domElement.toDataURL('image/png');
-  cam.fov=keep.fov;cam.aspect=keep.aspect;cam.updateProjectionMatrix();
-  Object.assign(ortho,{left:keep.l,right:keep.r,top:keep.t,bottom:keep.b});ortho.updateProjectionMatrix();
   ren.setPixelRatio(pr);ren.setSize(W(),Hh());ren.render(scene,c);
   const d=new Date(),z=n=>String(n).padStart(2,'0'),f=`보령_3D_${d.getFullYear()}${z(d.getMonth()+1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}.png`;
   const fallback=()=>{const el=document.createElement('a');el.href=url;el.download=f;document.body.appendChild(el);el.click();el.remove()};
