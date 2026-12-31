@@ -22,7 +22,7 @@ button.open{background:#7a2a22;border-color:#c0473a}
 button:focus-visible{outline:2px solid #6cb4ff}
 #hint{display:none!important;position:absolute;right:12px;bottom:12px;font-size:12px;color:#9aa8b8;background:rgba(20,26,34,.8);padding:4px 8px;border-radius:6px}
 #ld{position:absolute;inset:0;display:grid;place-items:center;color:#9aa8b8}
-#top{display:flex;align-items:center;gap:10px;justify-content:space-between}#top h1{margin:0}#ui.min #body{display:none}#ui.min{padding:6px 10px}@media(max-width:700px){#ui{max-width:calc(100vw - 24px);font-size:13px}h1{font-size:15px}#hint{display:none}}
+#top{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}#top h1{margin:0;flex-basis:100%}#ui.min #body{display:none}#ui.min{padding:6px 10px}@media(max-width:700px){#ui{max-width:calc(100vw - 24px);font-size:13px}h1{font-size:15px}#hint{display:none}}
 #cfg{margin-top:10px;border-top:1px solid #2c3746;padding-top:8px}#cfg summary{cursor:pointer;font-size:14px;font-weight:700;min-height:28px}#cfg label{display:grid;grid-template-columns:7.5em 1fr 3.2em;gap:6px;align-items:center;font-size:13px;margin-top:6px}#cfg input{width:100%;accent-color:#6cb4ff;height:28px}#ui{max-height:calc(100% - 24px);overflow:auto}
 </style>
 </head>
@@ -30,7 +30,7 @@ button:focus-visible{outline:2px solid #6cb4ff}
 <div id="app">
 <div id="ld">3D 모형을 불러오는 중…</div>
 <div id="ui">
-<div id="top"><h1>BY_2ch_ITR</h1><span style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;white-space:nowrap;flex-shrink:1"><button id="lb">라벨 보기</button> <button id="pm">평면도</button> <button id="ss" title="화면 틀을 휴대폰 세로 비율로 바꾼 뒤 1440×3200 PNG로 저장">휴대폰 이미지</button> <button id="ssx" style="display:none">취소</button> <button id="tg" aria-expanded="true">접기</button></span></div>
+<div id="top"><h1>BY_2ch_ITR</h1><span style="display:flex;gap:4px;flex-wrap:wrap;white-space:nowrap"><button id="lb">라벨 보기</button> <button id="pm">평면도</button> <button id="ss" title="화면 틀을 휴대폰 세로 비율로 바꾼 뒤 1440×3200 PNG로 저장">휴대폰 이미지</button> <button id="ssx" style="display:none">취소</button> <button id="tg" aria-expanded="true">접기</button></span></div>
 <div id="body">
 <div id="live" style="font-size:12px;margin:4px 0;color:#9aa4b2">● 시뮬레이션 (보드 연결 안 됨)</div>
 <div id="st"></div>
