@@ -462,8 +462,8 @@ function loop(t){requestAnimationFrame(loop);
     const sk=d.shake&&t-d.shake<450?Math.sin((t-d.shake)/25)*.02:0;d.g.rotation.y=d.ang+sk;
     if(d.pin){const lk=left(d.room)>0;d.pin.position.y+=((lk?DH-.012:DH+.03)-d.pin.position.y)*.15}});
   [1,2,3].forEach(r=>{const M=LM[r],op=left(r)>0,bl=t-blk[r]<1500&&((t/150)|0)%2;
-    const rOn=op&&((t/400)|0)%2;M.R.emissiveIntensity=rOn?2:0;M.R.color.setHex(rOn?0xff3030:0x4a1515);M.G.emissiveIntensity=op?0:1.2;M.G.color.setHex(op?0x123d22:0x22b35a);M.A.emissiveIntensity=0;M.A.color.setHex(0x4d3a12); // 황색은 실제로 쓰지 않음
-    M.L.emissive.setHex(op?0xff2020:0x10c040);M.L.emissiveIntensity=op?(rOn?2.2:0):1.1;M.L.color.setHex(op?(rOn?0xff3030:0x5a2a2a):0x22b35a); // 1단 램프: 잠김=빨강 깜빡, 열림 가능=초록
+    const rOn=op;M.R.emissiveIntensity=rOn?2:0;M.R.color.setHex(rOn?0xff3030:0x4a1515);M.G.emissiveIntensity=op?0:1.2;M.G.color.setHex(op?0x123d22:0x22b35a);M.A.emissiveIntensity=0;M.A.color.setHex(0x4d3a12); // 잠김 중 빨강 계속 켜짐(깜빡임 없음), 황색은 쓰지 않음
+    M.L.emissive.setHex(op?0xff2020:0x10c040);M.L.emissiveIntensity=op?(rOn?2.2:0):1.1;M.L.color.setHex(op?(rOn?0xff3030:0x5a2a2a):0x22b35a); // 1단 램프: 잠김=빨강 켜짐, 열림 가능=초록
     const L=lockSp[r];if(L){const x=left(r);L.sp.visible=x>0;const txt=mmss(x);if(x>0&&txt!==L.last){L.last=txt;drawLock(L,txt)}}});
   if(t-lastDraw>500){lastDraw=t;draw()}
   (plan?ctl2:ctl).update();ren.render(scene,C())}
