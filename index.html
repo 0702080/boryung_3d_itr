@@ -278,12 +278,21 @@ function build(){
   [1,2,3].forEach(r=>{const z=RZ[r],M=LM[r];
     [[-1,-Math.PI/2],[1,Math.PI/2]].forEach(([sd,ry])=>{
       const tl=new THREE.Group();tl.position.set(1.2+sd*(T/2+.005),2.34,z-.85);tl.rotation.y=ry;world.add(tl);
-      const cyl=(rr,h,m,y)=>{const k=new THREE.Mesh(new THREE.CylinderGeometry(rr,rr,h,24,1,false,-Math.PI/2,Math.PI),m);k.position.y=y;tl.add(k)};
-      cyl(.065,.44,lwM,0);cyl(.068,.06,M.R,.09);cyl(.068,.06,M.A,.01);cyl(.068,.06,M.G,-.07);
-      const cap=new THREE.Mesh(new THREE.SphereGeometry(.065,24,8,0,Math.PI,0,Math.PI/2),lwM);cap.position.y=.22;cap.scale.y=.7;tl.add(cap);
-      const bot=new THREE.Mesh(new THREE.SphereGeometry(.065,24,8,0,Math.PI,Math.PI/2,Math.PI/2),lwM);bot.position.y=-.22;bot.scale.y=.7;tl.add(bot);
-      {const r=.068,c=.065*.7,sh=new THREE.Shape();sh.moveTo(-r,-.22);sh.lineTo(-r,.22);sh.absellipse(0,.22,r,c,Math.PI,0,true);sh.lineTo(r,-.22);sh.absellipse(0,-.22,r,c,0,-Math.PI,true);
-       const bk=new THREE.Mesh(new THREE.ShapeGeometry(sh,24),lwM);bk.position.z=.001;tl.add(bk)} // 벽 쪽 평평한 면 막기
+      // 1단 LED 타워램프(벽 브래킷형): 흰 베이스판 + 접이식 힌지 + 흰 몸통 + 투명 렌즈 안 LED 1개(빨강/초록)
+      const cy=(r1,r2,h,m,x,y,z,rx=0,rz=0,seg=28)=>{const k=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,h,seg),m);k.position.set(x,y,z);k.rotation.set(rx,0,rz);tl.add(k);return k};
+      const bx=(w,h,d,m,x,y,z)=>{const k=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);k.position.set(x,y,z);tl.add(k);return k};
+      const zc=.075; // 벽에서 램프 중심까지
+      bx(.1,.12,.014,lwM,0,-.2,.007);                       // 벽 고정 베이스판
+      [[-.035,-.245],[.035,-.245],[-.035,-.155],[.035,-.155]].forEach(([x,y])=>cy(.006,.006,.004,lgM,x,y,.016,Math.PI/2)); // 고정 나사 구멍
+      bx(.05,.05,.05,lwM,0,-.185,.035);                     // 힌지 받침
+      cy(.03,.03,.052,lwM,0,-.17,.062,0,Math.PI/2);         // 힌지 마디
+      cy(.009,.009,.054,lscM,0,-.17,.062,0,Math.PI/2);      // 힌지 나사
+      cy(.03,.034,.07,lwM,0,-.115,zc);                      // 목
+      cy(.044,.044,.11,lwM,0,-.025,zc);                     // 흰 몸통(유백)
+      cy(.046,.046,.012,lgM,0,.034,zc);                     // 렌즈 이음 링
+      cy(.03,.03,.17,M.L,0,.13,zc);                         // LED 코어(색이 바뀜)
+      cy(.047,.047,.19,lensM,0,.135,zc);                    // 투명 렌즈
+      cy(.047,.047,.006,lensM,0,.233,zc);                   // 렌즈 윗면
 
       const wx=1.2+sd*(T/2+.012);box(.016,H-.06-2.6,.016,ductM,wx,(H-.06+2.6)/2,z-.85);
     });
@@ -368,7 +377,8 @@ function drawLock(L,txt){const g=L.c.getContext('2d');g.clearRect(0,0,256,96);
   g.fillStyle='#fff';g.font='bold 46px "Noto Sans KR",sans-serif';g.textBaseline='middle';g.textAlign='center';g.fillText(txt,160,50);g.textAlign='left';L.tx.needsUpdate=true}
 const lc=(c,e)=>new THREE.MeshStandardMaterial({color:c,emissive:e,emissiveIntensity:0,roughness:.3,side:THREE.DoubleSide});
 const lwM=new THREE.MeshStandardMaterial({color:0xf6f7f8,roughness:.45,side:THREE.DoubleSide});
-const LM=[0,1,2,3].map(()=>({R:lc(0xd42a2a,0xff2020),A:lc(0xe39a1a,0xffa000),G:lc(0x22b35a,0x20ff70)})),blk=[0,0,0,0];
+const LM=[0,1,2,3].map(()=>({R:lc(0xd42a2a,0xff2020),A:lc(0xe39a1a,0xffa000),G:lc(0x22b35a,0x20ff70),L:lc(0x22b35a,0x20ff70)})),blk=[0,0,0,0];
+const lensM=new THREE.MeshStandardMaterial({color:0xffffff,transparent:true,opacity:.28,roughness:.08,metalness:0,depthWrite:false}),lgM=new THREE.MeshStandardMaterial({color:0xd9dde1,roughness:.5}),lscM=new THREE.MeshStandardMaterial({color:0xc9ced4,metalness:.85,roughness:.25});
 
 // UI
 const st=document.getElementById('st'),msg=document.getElementById('msg'),btns=document.getElementById('btns'),sl=document.getElementById('sl');
@@ -453,6 +463,7 @@ function loop(t){requestAnimationFrame(loop);
     if(d.pin){const lk=left(d.room)>0;d.pin.position.y+=((lk?DH-.012:DH+.03)-d.pin.position.y)*.15}});
   [1,2,3].forEach(r=>{const M=LM[r],op=left(r)>0,bl=t-blk[r]<1500&&((t/150)|0)%2;
     const rOn=op&&((t/400)|0)%2;M.R.emissiveIntensity=rOn?2:0;M.R.color.setHex(rOn?0xff3030:0x4a1515);M.G.emissiveIntensity=op?0:1.2;M.G.color.setHex(op?0x123d22:0x22b35a);M.A.emissiveIntensity=0;M.A.color.setHex(0x4d3a12); // 황색은 실제로 쓰지 않음
+    M.L.emissive.setHex(op?0xff2020:0x10c040);M.L.emissiveIntensity=op?(rOn?2.2:0):1.1;M.L.color.setHex(op?(rOn?0xff3030:0x5a2a2a):0x22b35a); // 1단 램프: 잠김=빨강 깜빡, 열림 가능=초록
     const L=lockSp[r];if(L){const x=left(r);L.sp.visible=x>0;const txt=mmss(x);if(x>0&&txt!==L.last){L.last=txt;drawLock(L,txt)}}});
   if(t-lastDraw>500){lastDraw=t;draw()}
   (plan?ctl2:ctl).update();ren.render(scene,C())}
