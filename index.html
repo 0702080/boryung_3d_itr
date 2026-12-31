@@ -30,7 +30,7 @@ button:focus-visible{outline:2px solid #6cb4ff}
 <div id="app">
 <div id="ld">3D 모형을 불러오는 중…</div>
 <div id="ui">
-<div id="top"><h1>BY_2ch_ITR</h1><span style="display:flex;gap:4px;flex-wrap:nowrap;white-space:nowrap;flex-shrink:0"><button id="lb">라벨 보기</button> <button id="pm">평면도</button> <button id="tg" aria-expanded="true">접기</button></span></div>
+<div id="top"><h1>BY_2ch_ITR</h1><span style="display:flex;gap:4px;flex-wrap:nowrap;white-space:nowrap;flex-shrink:0"><button id="lb">라벨 보기</button> <button id="pm">평면도</button> <button id="ss" title="휴대폰 세로 화면 최대 크기(1440×3200) PNG로 저장">이미지 저장</button> <button id="tg" aria-expanded="true">접기</button></span></div>
 <div id="body">
 <div id="live" style="font-size:12px;margin:4px 0;color:#9aa4b2">● 시뮬레이션 (보드 연결 안 됨)</div>
 <div id="st"></div>
@@ -427,6 +427,27 @@ function setPlan(on){plan=on;pm.textContent=on?'3D 보기':'평면도';
   hint.textContent=on?'파란 벽을 끌어 크기 조절 · 빈 곳 끌기: 이동 · 두 손가락/휠: 확대':'드래그: 회전 · 휠/두 손가락: 확대 · 문을 누르면 열림';
   ctl.enabled=!on;ctl2.enabled=on;if(on)fitOrtho()}
 pm.addEventListener('click',()=>setPlan(!plan));
+// 휴대폰 세로 최대 크기(1440×3200)로 지금 화면을 PNG로 저장
+document.getElementById('ss').addEventListener('click',()=>{
+  const w=1440,h=3200,pr=ren.getPixelRatio(),a0=W()/Hh(),a1=w/h,c=C();
+  const keep={fov:cam.fov,aspect:cam.aspect,l:ortho.left,r:ortho.right,t:ortho.top,b:ortho.bottom};
+  ren.setPixelRatio(1);ren.setSize(w,h,false);
+  if(plan){const g=geo(),pad=1.5;let hw=(g.xr-g.xl)/2+pad,hh=(g.z1-g.z0)/2+pad;if(hw/hh>a1)hh=hw/a1;else hw=hh*a1;
+    Object.assign(ortho,{left:-hw,right:hw,top:hh,bottom:-hh});ortho.updateProjectionMatrix()}
+  else{const hf=2*Math.atan(Math.tan(cam.fov*Math.PI/360)*a0);let vf=2*Math.atan(Math.tan(hf/2)/a1)*180/Math.PI;
+    cam.fov=Math.min(Math.max(vf,cam.fov),100);cam.aspect=a1;cam.updateProjectionMatrix()}
+  ren.render(scene,c);const url=ren.domElement.toDataURL('image/png');
+  cam.fov=keep.fov;cam.aspect=keep.aspect;cam.updateProjectionMatrix();
+  Object.assign(ortho,{left:keep.l,right:keep.r,top:keep.t,bottom:keep.b});ortho.updateProjectionMatrix();
+  ren.setPixelRatio(pr);ren.setSize(W(),Hh());ren.render(scene,c);
+  const d=new Date(),z=n=>String(n).padStart(2,'0'),f=`보령_3D_${d.getFullYear()}${z(d.getMonth()+1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}.png`;
+  const fallback=()=>{const el=document.createElement('a');el.href=url;el.download=f;document.body.appendChild(el);el.click();el.remove()};
+  const dl=window.__dl;
+  if(dl){const b=atob(url.split(',')[1]),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);
+    dl.save({filename:f,data:u}).catch(e=>{if(e&&e.code!=='declined'&&e.code!=='rate_limited')fallback()})}
+  else fallback()});
+// Claude 페이지에서는 downloads 기능으로 저장, 깃허브 등 일반 브라우저에서는 바로 내려받기
+if(window.claude&&window.claude.use)window.claude.use('downloads').then(d=>{window.__dl=d||null}).catch(()=>{});
 {const sm=document.getElementById('setm');for(let m=1;m<=60;m++){const o=document.createElement('option');o.value=m;o.textContent=m;if(m===5)o.selected=true;sm.appendChild(o)}
  sm.addEventListener('change',e=>{setM=+e.target.value;for(let r=1;r<4;r++)if(left(r)>0&&!d1Open(r))lockUntil[r]=performance.now()+Math.min(left(r),DUR())*1000})}
 document.getElementById('fast').addEventListener('change',e=>{fast=e.target.checked;for(let r=1;r<4;r++)if(left(r)>0)lockUntil[r]=performance.now()+Math.min(left(r),DUR())*1000});
