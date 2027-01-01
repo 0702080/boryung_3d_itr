@@ -511,7 +511,7 @@ async function startRec(from){if(REC||starting)return true;starting=true;
   mr.ondataavailable=e=>{if(e.data&&e.data.size){chunks.push(e.data);if(REC&&REC.mr===mr)REC.last=performance.now()}};
   mr.onerror=()=>recFail('error');
   mr.onstop=()=>{if(mr._dead)return;if(REC&&REC.mr===mr){recFail('stopped');return} // 저절로 멈춤 → 낮은 화질로 다시
-    const type=mr.mimeType||mime,blob=new Blob(chunks,{type});stream.getTracks().forEach(k=>k.stop());showVideo(blob,/mp4/.test(type)?'mp4':'webm',mr._secs||0,idx)};
+    const type=mr.mimeType||mime,blob=new Blob(chunks,{type});stream.getTracks().forEach(k=>k.stop());fixVideo(blob,mr._secs||0).then(b=>showVideo(b,/mp4/.test(type)?'mp4':'webm',mr._secs||0,idx))};
   fitView();recFrame(performance.now());mr.start(1000);setRecUI(true);
   msg.textContent=`녹화 중이에요 (${w}×${h}). 다 찍으면 「멈추고 저장」을 누르세요.`;return true}
   finally{starting=false}}
@@ -521,6 +521,80 @@ function stopRec(){if(!REC)return;const {mr,t0}=REC;REC=null;mr._secs=(performan
   try{mr.requestData()}catch(e){}try{mr.stop()}catch(e){}
   setRecUI(false);fitView();msg.textContent='영상을 저장하는 중…'}
 rvS.addEventListener('click',()=>{REC?stopRec():startRec()});
+// 영상 길이 바로잡기: 브라우저 녹화(MediaRecorder) mp4는 조각난 mp4라 파일 머리의 전체 길이가 비어 있거나 틀림
+// → 휴대폰 갤러리·네이버가 3초 등으로 잘못 읽음. 조각을 풀어 일반 mp4(moov 앞, 전체 길이 기록)로 다시 묶음
+function fmp4Fix(u8){const dv=new DataView(u8.buffer,u8.byteOffset,u8.byteLength),N=u8.length;
+  const u32=o=>dv.getUint32(o),u64=o=>dv.getUint32(o)*4294967296+dv.getUint32(o+4),typ=o=>String.fromCharCode(u8[o+4],u8[o+5],u8[o+6],u8[o+7]);
+  const kids=(s,e)=>{const r=[];let o=s;while(o+8<=e){let sz=u32(o),h=8;if(sz===1){sz=u64(o+8);h=16}else if(sz===0)sz=e-o;if(sz<h||o+sz>e)break;r.push({t:typ(o),o,h,e:o+sz});o+=sz}return r};
+  const find=(bs,t)=>bs.find(b=>b.t===t),raw=b=>u8.subarray(b.o,b.e),inside=b=>kids(b.o+b.h,b.e);
+  const top=kids(0,N),moov=find(top,'moov');if(!moov||!find(top,'moof'))return null;
+  const trak=find(inside(moov),'trak');if(!trak)return null;const mvex=find(inside(moov),'mvex');
+  const tkhd=find(inside(trak),'tkhd'),mdia=find(inside(trak),'mdia'),md=inside(mdia),mdhd=find(md,'mdhd'),hdlr=find(md,'hdlr'),minf=find(md,'minf'),mi=inside(minf);
+  const stbl=find(mi,'stbl'),stsd=find(inside(stbl),'stsd'),media=find(mi,'vmhd')||find(mi,'smhd'),dinf=find(mi,'dinf');
+  if(!tkhd||!mdhd||!hdlr||!stsd)return null;
+  const ts=u8[mdhd.o+8]===1?u32(mdhd.o+8+4+16):u32(mdhd.o+8+4+8),wh=u8.subarray(tkhd.e-8,tkhd.e);
+  let dDur=0,dSize=0,dFlags=0;const trex=mvex&&find(inside(mvex),'trex');if(trex){dDur=u32(trex.o+20);dSize=u32(trex.o+24);dFlags=u32(trex.o+28)}
+  const S=[];let t=0;
+  for(const mf of top.filter(b=>b.t==='moof'))for(const tf of inside(mf).filter(b=>b.t==='traf')){const tb=inside(tf),fh=find(tb,'tfhd');if(!fh)continue;
+    const ff=u32(fh.o+8)&0xffffff;let p=fh.o+16,base=mf.o,fd=dDur,fs=dSize,fl=dFlags;
+    if(ff&1){base=u64(p);p+=8}if(ff&2)p+=4;if(ff&8){fd=u32(p);p+=4}if(ff&16){fs=u32(p);p+=4}if(ff&32){fl=u32(p);p+=4}
+    const dt=find(tb,'tfdt');if(dt){const bt=u8[dt.o+8]===1?u64(dt.o+12):u32(dt.o+12);if(S.length&&bt>t)S[S.length-1].d+=bt-t;t=Math.max(t,bt)}
+    for(const tr of tb.filter(b=>b.t==='trun')){const v=u8[tr.o+8],rf=u32(tr.o+8)&0xffffff,n=u32(tr.o+12);let q=tr.o+16,off=base,first=null;
+      if(rf&1){off=base+dv.getInt32(q);q+=4}if(rf&4){first=u32(q);q+=4}
+      for(let i=0;i<n;i++){let d=fd,s=fs,f=(i===0&&first!==null)?first:fl,c=0;
+        if(rf&0x100){d=u32(q);q+=4}if(rf&0x200){s=u32(q);q+=4}if(rf&0x400){f=u32(q);q+=4}if(rf&0x800){c=v?dv.getInt32(q):u32(q);q+=4}
+        if(off+s>N)return null;S.push({o:off,s,d,c,k:!(f&0x10000)});off+=s;t+=d}}}
+  if(!S.length)return null;
+  const total=S.reduce((a,x)=>a+x.d,0),mvTs=1000,mvDur=Math.round(total/ts*mvTs);
+  // 상자 만들기 도우미
+  const be=(n,b)=>{const a=new Uint8Array(b);for(let i=b-1;i>=0;i--){a[i]=n&255;n=Math.floor(n/256)}return a};
+  const cat=a=>{const L=a.reduce((x,y)=>x+y.length,0),r=new Uint8Array(L);let o=0;for(const y of a){r.set(y,o);o+=y.length}return r};
+  const box=(tp,...parts)=>{const body=cat(parts);return cat([be(body.length+8,4),new TextEncoder().encode(tp),body])};
+  const full=(tp,v,f,...parts)=>box(tp,be(v,1),be(f,3),...parts);
+  const stts=[];for(const x of S){const l=stts[stts.length-1];if(l&&l[1]===x.d)l[0]++;else stts.push([1,x.d])}
+  const keys=[];S.forEach((x,i)=>{if(x.k)keys.push(i+1)});const anyC=S.some(x=>x.c),negC=S.some(x=>x.c<0);
+  const ctts=[];if(anyC)for(const x of S){const l=ctts[ctts.length-1];if(l&&l[1]===x.c)l[0]++;else ctts.push([1,x.c])}
+  const mat=cat([be(0x10000,4),be(0,4),be(0,4),be(0,4),be(0x10000,4),be(0,4),be(0,4),be(0,4),be(0x40000000,4)]);
+  const build=co=>{
+    const stblB=box('stbl',raw(stsd),
+      full('stts',0,0,be(stts.length,4),...stts.map(([n,d])=>cat([be(n,4),be(d,4)]))),
+      ...(anyC?[full('ctts',negC?1:0,0,be(ctts.length,4),...ctts.map(([n,c])=>cat([be(n,4),be(c<0?c+4294967296:c,4)])))]:[]),
+      ...(keys.length&&keys.length<S.length?[full('stss',0,0,be(keys.length,4),...keys.map(k=>be(k,4)))]:[]),
+      full('stsc',0,0,be(1,4),be(1,4),be(S.length,4),be(1,4)),
+      full('stsz',0,0,be(0,4),be(S.length,4),...S.map(x=>be(x.s,4))),
+      full('stco',0,0,be(1,4),be(co,4)));
+    const minfB=box('minf',...(media?[raw(media)]:[]),...(dinf?[raw(dinf)]:[]),stblB);
+    const mdiaB=box('mdia',full('mdhd',0,0,be(0,4),be(0,4),be(ts,4),be(total,4),be(0x55c4,2),be(0,2)),raw(hdlr),minfB);
+    const tkhdB=full('tkhd',0,3,be(0,4),be(0,4),be(1,4),be(0,4),be(mvDur,4),be(0,8),be(0,2),be(0,2),be(0,2),be(0,2),mat,wh);
+    const mvhdB=full('mvhd',0,0,be(0,4),be(0,4),be(mvTs,4),be(mvDur,4),be(0x10000,4),be(0x100,2),be(0,10),mat,be(0,24),be(2,4));
+    return box('moov',mvhdB,box('trak',tkhdB,mdiaB))};
+  const ftyp=box('ftyp',new TextEncoder().encode('isom'),be(0x200,4),new TextEncoder().encode('isomiso2avc1mp41'));
+  const mlen=build(0).length,dataLen=S.reduce((a,x)=>a+x.s,0),co=ftyp.length+mlen+8;
+  if(co+dataLen>4294967295)return null;
+  const out=new Uint8Array(co+dataLen);out.set(ftyp,0);out.set(build(co),ftyp.length);out.set(be(dataLen+8,4),co-8);out.set(new TextEncoder().encode('mdat'),co-4);
+  let w=co;for(const x of S){out.set(u8.subarray(x.o,x.o+x.s),w);w+=x.s}
+  return out}
+// webm은 머리에 길이(Duration)가 없어 씀: Segment > Info 안에 Duration(ms)을 넣음
+function webmFix(u8,ms){const N=u8.length;
+  const vint=o=>{const b=u8[o];let l=1,m=0x80;while(l<=8&&!(b&m)){l++;m>>=1}let v=b&(m-1);for(let i=1;i<l;i++)v=v*256+u8[o+i];return{l,v,unk:v===Math.pow(2,7*l)-1}};
+  const idAt=o=>{const b=u8[o],l=b>=0x80?1:b>=0x40?2:b>=0x20?3:4;let v=0;for(let i=0;i<l;i++)v=v*256+u8[o+i];return{l,v}};
+  let o=0;const h=idAt(0);if(h.v!==0x1A45DFA3)return null;const hs=vint(h.l);o=h.l+hs.l+hs.v;
+  const sg=idAt(o);if(sg.v!==0x18538067)return null;const ss=vint(o+sg.l);let p=o+sg.l+ss.l;const segEnd=ss.unk?N:p+ss.v;
+  while(p<segEnd){const id=idAt(p),sz=vint(p+id.l),bs=p+id.l+sz.l;
+    if(id.v===0x1549A966){let q=bs;const ie=bs+sz.v;while(q<ie){const ci=idAt(q),cs=vint(q+ci.l);
+        if(ci.v===0x4489){const out=u8.slice();const d=new DataView(out.buffer);const b0=q+ci.l+cs.l;if(cs.v===8)d.setFloat64(b0,ms);else if(cs.v===4)d.setFloat32(b0,ms);else return null;return out}
+        q+=ci.l+cs.l+cs.v}
+      const el=new Uint8Array(11);el.set([0x44,0x89,0x88]);new DataView(el.buffer).setFloat64(3,ms);
+      const nsz=sz.v+11,szb=new Uint8Array(8);let n=nsz;for(let i=7;i>0;i--){szb[i]=n&255;n=Math.floor(n/256)}szb[0]=0x01;
+      if(!ss.unk)return null; // 세그먼트 크기가 정해진 파일은 건드리지 않음
+      const head=u8.subarray(0,p+id.l),body=u8.subarray(bs,ie),rest=u8.subarray(ie);
+      const out=new Uint8Array(head.length+8+body.length+11+rest.length);let w=0;for(const a of[head,szb,body,el,rest]){out.set(a,w);w+=a.length}return out}
+    if(sz.unk)break;p=bs+sz.v}
+  return null}
+async function fixVideo(blob,secs){try{const u8=new Uint8Array(await blob.arrayBuffer());
+  if(/mp4/.test(blob.type)){const r=fmp4Fix(u8);if(r)return new Blob([r],{type:'video/mp4'})}
+  else{const r=webmFix(u8,secs*1000);if(r)return new Blob([r],{type:blob.type})}}catch(e){}
+  return blob}
 // 저장: Claude 페이지는 downloads 기능, 일반 브라우저는 바로 내려받기. 막히면 미리보기의 「영상 파일 받기」
 const pv=document.getElementById('recpv'),pvV=document.getElementById('recv');let pvBlob=null,pvName='',pvUrl='';
 const stamp=()=>{const d=new Date(),z=n=>String(n).padStart(2,'0');return `${d.getFullYear()}${z(d.getMonth()+1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}`};
