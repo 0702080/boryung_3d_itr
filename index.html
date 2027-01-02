@@ -41,7 +41,7 @@ button:focus-visible{outline:2px solid #6cb4ff}
 <details id="cfg"><summary>벽체 크기 조절</summary><div id="sl"></div><button id="rs" style="margin-top:8px">처음 값으로</button></details>
 </div>
 </div>
-<div id="recbar" style="display:none;position:absolute;left:0;right:0;margin:0 auto;width:max-content;bottom:14px;z-index:6;gap:6px;flex-wrap:wrap;justify-content:center;background:rgba(20,26,34,.9);border:1px solid #2c3746;border-radius:12px;padding:6px 8px;max-width:calc(100% - 24px)"><select id="rvq" title="녹화 화질" style="font:inherit;font-size:13px;min-height:36px;background:#24303f;color:#e8edf3;border:1px solid #3a4a5e;border-radius:8px;padding:0 6px"><option value="auto">화질 자동</option><option value="hi">1080×2340</option><option value="mid">720×1560</option></select><button id="rvs">● 녹화 시작</button><button id="rva">▶ 자동 시연 녹화</button><button id="rvx">닫기</button></div>
+<div id="recbar" style="display:none;position:absolute;left:0;right:0;margin:0 auto;width:min(380px,calc(100% - 24px));bottom:14px;z-index:6;grid-template-columns:1fr 1fr;gap:6px;background:rgba(20,26,34,.92);border:1px solid #2c3746;border-radius:12px;padding:8px"><div id="rvm" style="display:none;grid-column:1/-1;font-size:12px;line-height:1.35;color:#ffb648;text-align:center"></div><button id="rvs" style="white-space:nowrap">● 녹화 시작</button><button id="rva" style="white-space:nowrap">▶ 자동 시연 녹화</button><select id="rvq" title="녹화 화질" style="font:inherit;font-size:13px;min-height:36px;width:100%;background:#24303f;color:#e8edf3;border:1px solid #3a4a5e;border-radius:8px;padding:0 6px"><option value="auto">화질 자동</option><option value="hi">화질 1080×2340</option><option value="mid">화질 720×1560</option></select><button id="rvx" style="white-space:nowrap">✕ 녹화 닫기</button></div>
 <div id="recdot" style="display:none;position:absolute;z-index:6;background:rgba(0,0,0,.6);color:#fff;font-size:13px;font-weight:700;padding:3px 9px;border-radius:12px;pointer-events:none"><span style="color:#ff4040">●</span> REC <span id="rect">0:00</span></div>
 <div id="recpv" style="display:none;position:absolute;inset:0;z-index:20;background:rgba(10,14,20,.86);place-items:center;padding:16px"><div style="background:#1b232e;border:1px solid #2c3746;border-radius:12px;padding:12px;max-width:min(420px,100%);text-align:center"><div style="font-size:14px;margin-bottom:8px">녹화한 영상이에요</div><video id="recv" controls playsinline muted style="max-width:100%;max-height:62vh;border-radius:8px;background:#000"></video><div id="recinfo" style="font-size:12px;color:#9aa8b8;margin:6px 0"></div><div style="display:flex;gap:6px;justify-content:center"><button id="recdl">영상 파일 받기</button><button id="recclose">닫기</button></div></div></div>
 <div id="hint">파란 벽 드래그: 크기 조절 · 빈 곳 드래그: 회전 · 휠/두 손가락: 확대 · 문을 누르면 열림</div>
@@ -468,10 +468,11 @@ function setVideo(on){if(REC)return;
   if(on&&phone)setPhone(false);
   vmode=on;PA=on?RW/RH:1440/3200;setPhone(on);
   ssB.textContent='휴대폰 이미지';ssX.style.display='none';
-  rvB.textContent=on?'녹화 닫기':'동영상 녹화';recbar.style.display=on?'flex':'none';fitView();
-  msg.textContent=on?'파란 틀 그대로 녹화돼요. 「녹화 시작」 후 문을 누르거나 화면을 돌려 보세요.':''}
+  rvB.textContent=on?'녹화 닫기':'동영상 녹화';recbar.style.display=on?'grid':'none';ui.style.display=on?'none':'';fitView(); // 녹화 모드에서는 위 메뉴를 숨기고 아래 버튼판만
+  msg.textContent=on?'파란 틀 안이 그대로 녹화돼요.':''}
 rvB.addEventListener('click',()=>{if(REC){stopRec();return}setVideo(!vmode)});
 rvX.addEventListener('click',()=>setVideo(false));
+{const rvm=document.getElementById('rvm');new MutationObserver(()=>{rvm.textContent=msg.textContent;rvm.style.display=msg.textContent?'':'none'}).observe(msg,{childList:true,characterData:true,subtree:true})} // 녹화 모드에서 안내 문구를 버튼판 위에 보여 줌
 // 누르는 자리 파란 원 (녹화 중에만, 영상에 함께 그려짐)
 const toRec=e=>{const r=ren.domElement.getBoundingClientRect();return[(e.clientX-r.left)/r.width*RW,(e.clientY-r.top)/r.height*RH]};
 app.addEventListener('pointerdown',e=>{if(!REC||e.target!==ren.domElement)return;const [x,y]=toRec(e);taps.push({id:e.pointerId,x,y,t1:0})},true);
@@ -513,10 +514,10 @@ async function startRec(from){if(REC||starting)return true;starting=true;
   mr.onstop=()=>{if(mr._dead)return;if(REC&&REC.mr===mr){recFail('stopped');return} // 저절로 멈춤 → 낮은 화질로 다시
     const type=mr.mimeType||mime,blob=new Blob(chunks,{type});stream.getTracks().forEach(k=>k.stop());fixVideo(blob,mr._secs||0).then(b=>showVideo(b,/mp4/.test(type)?'mp4':'webm',mr._secs||0,idx))};
   fitView();recFrame(performance.now());mr.start(1000);setRecUI(true);
-  msg.textContent=`녹화 중이에요 (${w}×${h}). 다 찍으면 「멈추고 저장」을 누르세요.`;return true}
+  msg.textContent=`녹화 중 · ${w}×${h}`;return true}
   finally{starting=false}}
 function setRecUI(on){recdot.style.display=on?'':'none';if(on)rect.textContent='0:00';rvS.textContent=on?'■ 멈추고 저장':'● 녹화 시작';
-  rvA.style.display=rvX.style.display=rvQ.style.display=on?'none':'';rvB.textContent=on?'■ 녹화 저장':(vmode?'녹화 닫기':'동영상 녹화')}
+  rvA.style.display=rvX.style.display=rvQ.style.display=on?'none':'';rvS.style.gridColumn=on?'1/-1':'';rvS.style.background=on?'#7a2a22':'';rvS.style.borderColor=on?'#c0473a':'';rvB.textContent=on?'■ 녹화 저장':(vmode?'녹화 닫기':'동영상 녹화')}
 function stopRec(){if(!REC)return;const {mr,t0}=REC;REC=null;mr._secs=(performance.now()-t0)/1000;if(demo)demo.stop=true;
   try{mr.requestData()}catch(e){}try{mr.stop()}catch(e){}
   setRecUI(false);fitView();msg.textContent='영상을 저장하는 중…'}
