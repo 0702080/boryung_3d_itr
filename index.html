@@ -62,6 +62,9 @@ const ren=new THREE.WebGLRenderer({antialias:true});
 ren.setPixelRatio(Math.min(devicePixelRatio,2));ren.setSize(W(),Hh());
 app.prepend(ren.domElement);document.getElementById('ld').remove();
 const ctl=THREE.OrbitControls?new THREE.OrbitControls(cam,ren.domElement):{update(){},target:new THREE.Vector3()};ctl.target.set(0,1,0);ctl.enableDamping=true;cam.lookAt(0,1,0);ctl.update();
+// PC: 휠(가운데 버튼) 누르고 끌면 회전 (휠 굴리기 줌·터치 조작은 그대로)
+if(THREE.MOUSE&&ctl.mouseButtons)ctl.mouseButtons.MIDDLE=THREE.MOUSE.ROTATE;
+ren.domElement.addEventListener('mousedown',e=>{if(e.button===1)e.preventDefault()});ren.domElement.addEventListener('auxclick',e=>{if(e.button===1)e.preventDefault()});
 scene.add(new THREE.HemisphereLight(0xffffff,0x667788,.85));
 const sun=new THREE.DirectionalLight(0xffffff,.7);sun.position.set(-5,10,7);scene.add(sun);
 let world=new THREE.Group();scene.add(world);
@@ -674,6 +677,7 @@ ren.domElement.addEventListener('pointermove',e=>{setMp(e);
 const endDrag=()=>{if(drag){drag=null;try{localStorage.setItem('br2ch_v2',JSON.stringify(P))}catch(_){};down=null;return true}};
 ren.domElement.addEventListener('pointercancel',endDrag);
 ren.domElement.addEventListener('pointerup',e=>{if(endDrag())return;
+  if(e.button===1)return;
   if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>6)return;
   setMp(e);const h=ray.intersectObjects(pick)[0];if(h)toggle(h.object.userData.door)});
 const ro=new ResizeObserver(fitView);ro.observe(app);
